@@ -1,0 +1,154 @@
+# Todo list - projet Saxia
+
+## 1. Organisation du projet
+
+- [ ] Ajouter les noms, prénoms et numéros ETU du binôme.
+- [x] Confirmer Saxia comme contexte définitif.
+- [x] Créer ou confirmer le dépôt Git partagé : https://github.com/AlexiaReyas/SAXIA.git
+- [x] Ajouter un `.gitignore` pour `vendor/` et `database/saxia.sqlite`.
+- [ ] Définir les règles de branche et les conventions de commit.
+
+## 2. Environnement de développement
+
+- [x] Installer PHP 8.1 ou une version ultérieure — PHP 8.2.12 installé.
+- [x] Installer Composer — Composer 2.11.3 installé.
+- [x] Activer l’extension `pdo_sqlite` — vérifiée avec `php -m`.
+- [x] Installer FlightPHP avec Composer — FlightPHP 3.19.5 installé.
+- [ ] Vérifier que les deux membres disposent d’un environnement comparable.
+- [x] Tester une première route affichant « Hello » — route `/` créée dans `public/index.php`.
+
+## 3. Recherche et documentation
+
+- [ ] Définir précisément les droits des quatre rôles.
+- [ ] Répondre aux pistes d’authentification, d’autorisation et de navigation.
+- [ ] Documenter les choix concernant les listes, les formulaires et les suppressions.
+- [ ] Expliquer les choix du modèle de données, du framework et de SQLite.
+- [ ] Ajouter au moins une source fiable par réponse.
+- [ ] Justifier les tailles, couleurs, contrastes et zones tactiles.
+- [ ] Relever clairement les points encore ouverts.
+
+## 4. Base de données
+
+- [ ] Créer les tables `User`, `Customer`, `Category`, `Product`, `Order` et `OrderLine`.
+- [ ] Définir les clés primaires, les clés étrangères et les contraintes.
+- [ ] Choisir les règles de suppression logique ou définitive.
+- [ ] Écrire `database/schema.sql`.
+- [ ] Écrire `database/seed.sql` avec des données fictives.
+- [ ] Créer `database/init.php`.
+- [ ] Générer automatiquement `database/saxia.sqlite`.
+- [ ] Tester la connexion PDO depuis l’application.
+
+## 5. Architecture FlightPHP
+
+- [ ] Créer les dossiers `public`, `app/controllers`, `app/models`, `app/views` et `database`.
+- [ ] Configurer le point d’entrée `public/index.php`.
+- [ ] Définir les routes dans `app/routes.php`.
+- [ ] Ajouter une gestion centralisée des erreurs.
+- [ ] Prévoir une page 404 pour les routes et identifiants inexistants.
+- [ ] Vérifier les droits côté serveur sur chaque route protégée.
+
+## 6. Niveau 1 - socle
+
+- [ ] Réaliser l’inscription.
+- [ ] Hacher les mots de passe avec la fonction adaptée de PHP.
+- [ ] Réaliser la connexion et la déconnexion.
+- [ ] Gérer les quatre rôles.
+- [ ] Afficher la liste des clientes avec pagination.
+- [ ] Ajouter la recherche, le tri et les filtres sur la liste.
+- [ ] Ajouter la fiche détaillée d’une cliente.
+- [ ] Réaliser la création et la modification des clientes.
+- [ ] Valider les formulaires côté serveur.
+- [ ] Prévenir les doubles envois.
+- [ ] Ajouter une confirmation avant suppression.
+- [ ] Tester l’accès interdit à une route réservée.
+
+## 7. Niveau 2 - fonctions complètes
+
+- [ ] Gérer les catégories de sacs.
+- [ ] Gérer les sacs et leurs stocks.
+- [ ] Gérer les commandes et leurs lignes.
+- [ ] Ajouter l’espace « Mes commandes » pour une cliente.
+- [ ] Permettre à une vendeuse de modifier les statuts.
+- [ ] Ajouter la pagination, la recherche et les filtres aux principales listes.
+- [ ] Préparer quelques indicateurs pertinents.
+- [ ] Ajouter un graphique au tableau de bord.
+- [ ] Permettre la modification du profil.
+- [ ] Permettre le changement de mot de passe.
+
+## 8. Niveau 3 - avancé
+
+- [ ] Définir si la fonctionnalité de mot de passe oublié est réalisable.
+- [ ] Ajouter la réinitialisation par e-mail si la démarche est choisie.
+- [ ] Ajouter une corbeille si elle est conservée.
+- [ ] Ajouter un historique des modifications.
+- [ ] Ajouter un journal des actions `AuditLog`.
+
+## 9. Design et maquettes
+
+- [ ] Créer une persona vendeuse.
+- [ ] Créer une persona cliente.
+- [ ] Dessiner les parcours principaux des deux profils.
+- [ ] Définir la charte graphique avec les couleurs Saxia.
+- [ ] Ajouter les versions du logo.
+- [ ] Calculer les contrastes des principales combinaisons de couleurs.
+- [ ] Définir les polices, les espacements, la grille et la hiérarchie.
+- [ ] Maquetter la page de connexion.
+- [ ] Maquetter le tableau de bord.
+- [ ] Maquetter les listes, les détails et les formulaires.
+- [ ] Maquetter la confirmation de suppression.
+- [ ] Maquetter les pages 404 et accès interdit.
+- [ ] Maquetter les états chargement, succès, erreur, vide et désactivé.
+- [ ] Tester les maquettes avec au moins deux personnes.
+- [ ] Noter les modifications issues des tests.
+
+## 10. Interface finale
+
+- [ ] Implémenter le menu selon les rôles.
+- [ ] Utiliser les composants visuels dans toute l’application.
+- [ ] Afficher clairement le nom du rôle connecté.
+- [ ] Ajouter les messages de succès et d’erreur.
+- [ ] Ajouter les états de chargement et de liste vide.
+- [ ] Empêcher les actions interdites côté interface et côté serveur.
+- [ ] Tester l’affichage sur mobile, tablette et ordinateur.
+- [ ] Vérifier les zones tactiles et la navigation au clavier.
+- [ ] Vérifier les contrastes avec les outils de navigateur.
+
+## 11. Vérifications et sécurité
+
+- [ ] Tester l’inscription.
+- [ ] Tester la connexion avec un mauvais mot de passe.
+- [ ] Tester la déconnexion.
+- [ ] Tester une action réservée avec un rôle insuffisant.
+- [ ] Modifier un identifiant dans l’adresse pour vérifier l’isolation des données.
+- [ ] Tester une suppression avec confirmation.
+- [ ] Tester un identifiant inexistant.
+- [ ] Vérifier qu’aucune erreur technique n’est affichée aux utilisateurs.
+- [ ] Vérifier que les mots de passe ne sont jamais stockés en clair.
+- [ ] Vérifier les validations côté serveur, pas seulement côté navigateur.
+
+## 12. Livrables
+
+- [ ] Finaliser le README.
+- [ ] Ajouter les scripts SQL.
+- [ ] Ajouter les données de démonstration.
+- [ ] Ajouter les maquettes dans `docs/maquettes/`.
+- [ ] Ajouter la charte graphique.
+- [ ] Ajouter le schéma du modèle de données.
+- [ ] Ajouter la note de recherche.
+- [ ] Citer les sources utilisées.
+- [ ] Remplir le fichier de suivi d’avancement.
+- [ ] Compléter le journal de séance.
+- [ ] Ajouter les contributions de chaque membre.
+- [ ] Ajouter le lien vers le dernier commit.
+- [ ] Vérifier que le dépôt contient tous les fichiers nécessaires.
+
+## 13. Dernières vérifications
+
+- [ ] Réaliser entièrement le scénario de démonstration.
+- [ ] Créer une cliente depuis l’interface.
+- [ ] Créer une commande.
+- [ ] Filtrer une liste.
+- [ ] Tenter une action interdite.
+- [ ] Supprimer un élément avec confirmation.
+- [ ] Consulter le tableau de bord.
+- [ ] Vérifier que les deux membres savent présenter toutes les fonctionnalités.

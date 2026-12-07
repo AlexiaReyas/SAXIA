@@ -19,24 +19,24 @@
 
 ## 3. Recherche et documentation
 
-- [ ] Définir précisément les droits des quatre rôles.
-- [ ] Répondre aux pistes d’authentification, d’autorisation et de navigation.
-- [ ] Documenter les choix concernant les listes, les formulaires et les suppressions.
-- [ ] Expliquer les choix du modèle de données, du framework et de SQLite.
-- [ ] Ajouter au moins une source fiable par réponse.
-- [ ] Justifier les tailles, couleurs, contrastes et zones tactiles.
-- [ ] Relever clairement les points encore ouverts.
+- [x] Définir précisément les droits des quatre rôles — tableau dans `docs/note-de-recherche.md`.
+- [x] Répondre aux pistes d’authentification, d’autorisation et de navigation — voir `docs/note-de-recherche.md`.
+- [x] Documenter les choix concernant les listes, les formulaires et les suppressions — voir `docs/note-de-recherche.md`.
+- [x] Expliquer les choix du modèle de données, du framework et de SQLite — voir `docs/note-de-recherche.md`.
+- [x] Ajouter au moins une source fiable par réponse — voir `docs/note-de-recherche.md`.
+- [x] Justifier les tailles, couleurs, contrastes et zones tactiles — voir `docs/note-de-recherche.md`.
+- [x] Relever clairement les points encore ouverts — voir `docs/note-de-recherche.md`.
 
 ## 4. Base de données
 
-- [ ] Créer les tables `User`, `Customer`, `Category`, `Product`, `Order` et `OrderLine`.
-- [ ] Définir les clés primaires, les clés étrangères et les contraintes.
-- [ ] Choisir les règles de suppression logique ou définitive.
-- [ ] Écrire `database/schema.sql`.
-- [ ] Écrire `database/seed.sql` avec des données fictives.
-- [ ] Créer `database/init.php`.
-- [ ] Générer automatiquement `database/saxia.sqlite`.
-- [ ] Tester la connexion PDO depuis l’application.
+- [x] Créer les tables `User`, `Customer`, `Category`, `Product`, `Order` et `OrderLine`.
+- [x] Définir les clés primaires, les clés étrangères et les contraintes.
+- [x] Choisir les règles de suppression logique ou définitive.
+- [x] Écrire `database/schema.sql`.
+- [x] Écrire `database/seed.sql` avec des données fictives.
+- [x] Créer `database/init.php`.
+- [x] Générer automatiquement `database/saxia.sqlite`.
+- [x] Tester la connexion PDO depuis l’application — vérification dans `database/verify.php`.
 
 ## 5. Architecture FlightPHP
 

@@ -32,12 +32,12 @@ final class CustomerController
     public static function show(string $id): void
     {
         require_role(['vendeuse', 'admin']);
-        $customer = (new CustomerRepository())->find((int) $id);
-        if ($customer === null) {
+        $details = (new CustomerRepository())->findWithOrders((int) $id);
+        if ($details === null) {
             Flight::notFound();
             return;
         }
-        Flight::render('customers/show', ['customer' => $customer]);
+        Flight::render('customers/show', $details);
     }
 
     public static function createForm(): void

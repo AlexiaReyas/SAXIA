@@ -4,8 +4,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Connexion - Saxia</title>
-</head>
+<link rel="stylesheet" href="/css/saxia.css"></head>
 <body>
+<?php require APP_VIEW_PATH . '/partials/header.php'; ?>
     <?php if (!empty($_SESSION['flash'])): ?>
         <p role="status"><?= htmlspecialchars($_SESSION['flash']) ?></p>
         <?php unset($_SESSION['flash']); ?>
@@ -26,5 +27,6 @@
     </form>
     <a href="/register">Créer un compte</a>
     <a href="/forgot-password">Mot de passe oublié ?</a>
+<?php require APP_VIEW_PATH . '/partials/footer.php'; ?>
 </body>
 </html>

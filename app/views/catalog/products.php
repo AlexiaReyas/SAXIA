@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="fr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sacs - Saxia</title></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sacs - Saxia</title><link rel="stylesheet" href="/css/saxia.css"></head>
 <body>
-    <nav><a href="/">Accueil</a> | <a href="/categories">Catégories</a> | <a href="/dashboard">Tableau de bord</a></nav>
+<?php require APP_VIEW_PATH . '/partials/header.php'; ?>
     <?php if (!empty($_SESSION['flash'])): ?><p role="status"><?= htmlspecialchars($_SESSION['flash']) ?></p><?php unset($_SESSION['flash']); endif; ?>
     <h1>Sacs et stocks</h1>
     <form method="get" action="/products">
@@ -25,12 +25,13 @@
         <button type="submit">Filtrer</button>
     </form>
     <p><a href="/products/create">Ajouter un sac</a></p>
-    <?php if (!$products): ?><p>Aucun sac trouvé.</p><?php else: ?>
+    <?php if (!$products): ?><p class="empty">Aucun sac trouvé.</p><?php else: ?>
         <table>
-            <thead><tr><th>Nom</th><th>Catégorie</th><th>Prix (Ar)</th><th>Stock</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Photo</th><th>Nom</th><th>Catégorie</th><th>Prix (Ar)</th><th>Stock</th><th>Actions</th></tr></thead>
             <tbody>
             <?php foreach ($products as $product): ?>
                 <tr>
+                    <td><?php if (!empty($product['image_path'])): ?><img class="product-image product-image-small" src="/<?= htmlspecialchars($product['image_path'], ENT_QUOTES, 'UTF-8') ?>" alt="Photo de <?= htmlspecialchars($product['name'], ENT_QUOTES, 'UTF-8') ?>"><?php else: ?>—<?php endif; ?></td>
                     <td><?= htmlspecialchars($product['name']) ?></td>
                     <td><?= htmlspecialchars($product['category_name']) ?></td>
                     <td><?= number_format((int) $product['price_ariary'], 0, ',', ' ') ?></td>
@@ -52,5 +53,6 @@
             <?php if ($number === $page): ?><strong><?= $number ?></strong><?php else: ?><a href="/products?q=<?= urlencode($search) ?>&category=<?= (int) ($categoryId ?? 0) ?>&stock=<?= urlencode($stockFilter) ?>&page=<?= $number ?>"><?= $number ?></a><?php endif; ?>
         <?php endfor; ?>
     </nav><?php endif; ?>
+<?php require APP_VIEW_PATH . '/partials/footer.php'; ?>
 </body>
 </html>

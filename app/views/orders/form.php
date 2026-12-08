@@ -1,7 +1,8 @@
 <!doctype html>
 <html lang="fr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Nouvelle commande - Saxia</title></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Nouvelle commande - Saxia</title><link rel="stylesheet" href="/css/saxia.css"></head>
 <body>
+<?php require APP_VIEW_PATH . '/partials/header.php'; ?>
     <h1>Créer une commande</h1>
     <?php if (!empty($errors['general'])): ?><p role="alert"><?= htmlspecialchars($errors['general']) ?></p><?php endif; ?>
     <?php if (!$customers || !$products): ?><p>Ajoutez au moins une cliente et un sac disponible avant de créer une commande.</p><?php else: ?>
@@ -11,7 +12,7 @@
                 <select name="customer_id" required>
                     <option value="">Choisir</option>
                     <?php foreach ($customers as $customer): ?>
-                        <option value="<?= (int) $customer['id'] ?>"><?= htmlspecialchars($customer['last_name'] . ' ' . $customer['first_name']) ?></option>
+                        <option value="<?= (int) $customer['id'] ?>" <?= (int) ($selectedCustomerId ?? 0) === (int) $customer['id'] ? 'selected' : '' ?>><?= htmlspecialchars($customer['last_name'] . ' ' . $customer['first_name']) ?></option>
                     <?php endforeach; ?>
                 </select>
             </label>
@@ -34,5 +35,6 @@
         </form>
     <?php endif; ?>
     <a href="/orders">Annuler</a>
+<?php require APP_VIEW_PATH . '/partials/footer.php'; ?>
 </body>
 </html>

@@ -28,6 +28,53 @@ final class OrderRepository
         )->fetchAll();
     }
 
+    public function findProduct(int $id): ?array
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT p.id, p.name, p.price_ariary, p.stock, p.image_path, c.name AS category_name
+             FROM products p JOIN categories c ON c.id = p.category_id
+             WHERE p.id = :id AND p.is_active = 1 AND p.deleted_at IS NULL
+               AND c.is_active = 1 AND c.deleted_at IS NULL'
+        );
+        $statement->execute(['id' => $id]);
+        $product = $statement->fetch();
+        return $product === false ? null : $product;
+    }
+
+    public function cartItems(array $cart): array
+    {
+        if ($cart === []) {
+            return [];
+        }
+
+        $placeholders = [];
+        $parameters = [];
+        foreach (array_keys($cart) as $index => $productId) {
+            $placeholder = ':product_' . $index;
+            $placeholders[] = $placeholder;
+            $parameters[$placeholder] = (int) $productId;
+        }
+        $statement = $this->pdo->prepare(
+            'SELECT p.id, p.name, p.description, p.image_path, p.price_ariary, p.stock,
+                    c.name AS category_name
+             FROM products p JOIN categories c ON c.id = p.category_id
+             WHERE p.id IN (' . implode(', ', $placeholders) . ')
+               AND p.is_active = 1 AND p.deleted_at IS NULL
+               AND p.stock > 0 AND c.is_active = 1 AND c.deleted_at IS NULL
+             ORDER BY p.name'
+        );
+        foreach ($parameters as $name => $value) {
+            $statement->bindValue($name, $value, PDO::PARAM_INT);
+        }
+        $statement->execute();
+        $items = $statement->fetchAll();
+        foreach ($items as &$item) {
+            $item['quantity'] = (int) ($cart[(string) $item['id']] ?? 0);
+        }
+        unset($item);
+        return $items;
+    }
+
     public function count(string $search, string $status, ?int $customerId = null): int
     {
         $statement = $this->pdo->prepare(
@@ -158,15 +205,22 @@ final class OrderRepository
     {
         $this->pdo->beginTransaction();
         try {
-            $find = $this->pdo->prepare('SELECT status FROM orders WHERE id = :id AND deleted_at IS NULL');
+            $find = $this->pdo->prepare(
+                'SELECT status, payment_status FROM orders WHERE id = :id AND deleted_at IS NULL'
+            );
             $find->execute(['id' => $id]);
-            $oldStatus = $find->fetchColumn();
-            if ($oldStatus === false) {
+            $order = $find->fetch();
+            if ($order === false) {
                 $this->pdo->rollBack();
                 return false;
             }
+            $oldStatus = $order['status'];
             if (in_array($oldStatus, ['annule', 'livre'], true) && $status !== $oldStatus) {
                 throw new DomainException('Une commande livrée ou annulée ne peut plus changer de statut.');
+            }
+            if (in_array($status, ['prepare', 'livre'], true) &&
+                ($order['payment_status'] !== 'paye' || $paymentStatus !== 'paye')) {
+                throw new DomainException('Confirmez d’abord le paiement, puis passez la commande en préparation ou en livraison.');
             }
 
             if ($status === 'annule' && $oldStatus !== 'annule') {
@@ -191,6 +245,46 @@ final class OrderRepository
             ]);
             $this->pdo->commit();
             return true;
+        } catch (Throwable $exception) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $exception;
+        }
+    }
+
+    public function simulatePayment(int $id, int $customerId, string $operator): bool
+    {
+            $this->pdo->beginTransaction();
+            try {
+                $find = $this->pdo->prepare(
+                    'SELECT status, payment_status FROM orders
+                     WHERE id = :id AND customer_id = :customer_id AND deleted_at IS NULL'
+                );
+                $find->execute(['id' => $id, 'customer_id' => $customerId]);
+                $order = $find->fetch();
+                if ($order === false) {
+                    $this->pdo->rollBack();
+                    return false;
+                }
+                if ($order['status'] === 'annule' || $order['status'] === 'livre') {
+                    throw new DomainException('Cette commande ne peut plus recevoir de paiement.');
+                }
+                if ($order['payment_status'] === 'paye') {
+                    throw new DomainException('Le paiement de cette commande est déjà confirmé.');
+                }
+
+                $update = $this->pdo->prepare(
+                    "UPDATE orders SET payment_status = 'paye', updated_at = CURRENT_TIMESTAMP
+                     WHERE id = :id AND customer_id = :customer_id AND payment_status != 'paye'"
+                );
+                $update->execute(['id' => $id, 'customer_id' => $customerId]);
+                if ($update->rowCount() !== 1) {
+                    throw new DomainException('Le statut de paiement a changé. Rechargez la commande.');
+                }
+                AuditLogger::record('order.payment_simulated', 'order', $id, ['operator' => $operator]);
+                $this->pdo->commit();
+                return true;
         } catch (Throwable $exception) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();

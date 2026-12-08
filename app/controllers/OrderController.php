@@ -8,16 +8,17 @@ final class OrderController
 {
     private const STATUSES = ['en_attente', 'confirme', 'prepare', 'livre', 'annule'];
     private const PAYMENT_STATUSES = ['non_paye', 'partiel', 'paye'];
+    private const PAYMENT_OPERATORS = ['mvola', 'orange_money', 'airtel_money'];
 
     public static function index(): void
     {
         $role = $_SESSION['role'] ?? null;
         if (!in_array($role, ['cliente', 'vendeuse', 'admin'], true)) {
-            Flight::halt(403, 'Accès interdit');
+            forbidden();
         }
         $customerId = $role === 'cliente' ? ($_SESSION['customer_id'] ?? null) : null;
         if ($role === 'cliente' && $customerId === null) {
-            Flight::halt(403, 'Aucun profil cliente n’est associé à ce compte.');
+            forbidden('Aucun profil cliente n’est associé à ce compte.');
         }
         $search = $role === 'cliente' ? '' : trim((string) ($_GET['q'] ?? ''));
         $status = (string) ($_GET['status'] ?? '');
@@ -45,9 +46,14 @@ final class OrderController
     {
         require_role(['vendeuse', 'admin']);
         $repository = new OrderRepository();
+        $requestedCustomerId = filter_input(INPUT_GET, 'customer_id', FILTER_VALIDATE_INT);
+        $selectedCustomerId = $requestedCustomerId !== false && $requestedCustomerId !== null
+            ? $requestedCustomerId
+            : null;
         Flight::render('orders/form', [
             'customers' => $repository->customers(),
             'products' => $repository->products(),
+            'selectedCustomerId' => $selectedCustomerId,
             'errors' => [],
         ]);
     }
@@ -62,10 +68,11 @@ final class OrderController
     {
         require_role(['cliente']);
         if (empty($_SESSION['customer_id'])) {
-            Flight::halt(403, 'Complétez votre profil avant de passer une commande.');
+            forbidden('Complétez votre profil avant de passer une commande.');
         }
         Flight::render('orders/customer-form', [
             'products' => (new OrderRepository())->products(),
+            'cartCount' => is_array($_SESSION['cart'] ?? null) ? array_sum($_SESSION['cart']) : 0,
             'errors' => [],
         ]);
     }
@@ -74,12 +81,219 @@ final class OrderController
     {
         require_role(['cliente']);
         if (empty($_SESSION['customer_id'])) {
-            Flight::halt(403, 'Complétez votre profil avant de passer une commande.');
+            forbidden('Complétez votre profil avant de passer une commande.');
         }
         if (!verify_csrf()) {
             Flight::halt(419, 'Session expirée');
         }
-        self::createOrder((int) $_SESSION['customer_id']);
+        $productIds = $_POST['product_id'] ?? [];
+        $quantities = $_POST['quantity'] ?? [];
+        $requestedItems = [];
+        $errors = [];
+        if (is_array($productIds) && is_array($quantities)) {
+            foreach ($productIds as $index => $rawProductId) {
+                $rawQuantity = $quantities[$index] ?? '';
+                if ($rawProductId === '' || $rawProductId === null) {
+                    continue;
+                }
+                $productId = filter_var($rawProductId, FILTER_VALIDATE_INT);
+                $quantity = filter_var($rawQuantity, FILTER_VALIDATE_INT);
+                if (!$productId || !$quantity || $quantity < 1) {
+                    $errors['general'] = 'Choisissez un sac et une quantité valide pour chaque ligne.';
+                    break;
+                }
+                $requestedItems[$productId] = ($requestedItems[$productId] ?? 0) + $quantity;
+            }
+        } else {
+            $errors['general'] = 'La liste des articles est invalide.';
+        }
+
+        $repository = new OrderRepository();
+        $cart = $_SESSION['cart'] ?? [];
+        if (!is_array($cart)) {
+            $cart = [];
+        }
+        if (!$requestedItems || count($requestedItems) > 20) {
+            $errors['general'] = 'Sélectionnez au moins un sac (maximum 20 références).';
+        } elseif (count(array_unique(array_merge(
+            array_map('strval', array_keys($cart)),
+            array_map('strval', array_keys($requestedItems))
+        ))) > 20) {
+            $errors['general'] = 'Le panier ne peut pas contenir plus de 20 références.';
+        }
+
+        if (!$errors) {
+            foreach ($requestedItems as $productId => $quantity) {
+                $product = $repository->findProduct((int) $productId);
+                $cartQuantity = (int) ($cart[(string) $productId] ?? 0);
+                if ($product === null || $quantity + $cartQuantity > (int) $product['stock']) {
+                    $errors['general'] = 'Un sac est indisponible ou la quantité dépasse le stock restant.';
+                    break;
+                }
+                $cart[(string) $productId] = $quantity + $cartQuantity;
+            }
+        }
+        if ($errors) {
+            $existingCart = $_SESSION['cart'] ?? [];
+            Flight::render('orders/customer-form', [
+                'products' => $repository->products(),
+                'cartCount' => is_array($existingCart) ? array_sum($existingCart) : 0,
+                'errors' => $errors,
+            ]);
+            return;
+        }
+        $_SESSION['cart'] = $cart;
+        $_SESSION['flash'] = 'Articles ajoutés au panier.';
+        Flight::redirect('/cart');
+    }
+
+    public static function cart(): void
+    {
+        require_role(['cliente']);
+        $cart = $_SESSION['cart'] ?? [];
+        if (!is_array($cart)) {
+            unset($_SESSION['cart']);
+            $_SESSION['flash_error'] = 'Le panier a été réinitialisé. Ajoutez de nouveau vos articles.';
+            Flight::redirect('/catalog');
+            return;
+        }
+
+        $repository = new OrderRepository();
+        $items = $repository->cartItems($cart);
+        $availableIds = array_fill_keys(array_map('strval', array_column($items, 'id')), true);
+        $removed = false;
+        foreach (array_keys($cart) as $productId) {
+            if (!isset($availableIds[(string) $productId])) {
+                unset($cart[$productId]);
+                $removed = true;
+            }
+        }
+        if ($removed) {
+            $_SESSION['cart'] = $cart;
+            $_SESSION['flash_error'] = 'Un article indisponible a été retiré du panier.';
+            Flight::redirect('/cart');
+            return;
+        }
+
+        Flight::render('orders/cart', ['items' => $items]);
+    }
+
+    public static function addToCart(): void
+    {
+        require_role(['cliente']);
+        if (!verify_csrf()) {
+            Flight::halt(419, 'Session expirée');
+        }
+        $productId = filter_var($_POST['product_id'] ?? null, FILTER_VALIDATE_INT);
+        $quantity = filter_var($_POST['quantity'] ?? 1, FILTER_VALIDATE_INT);
+        if (!$productId || !$quantity || $quantity < 1) {
+            $_SESSION['flash_error'] = 'Choisissez un sac et une quantité valides.';
+            Flight::redirect('/catalog');
+            return;
+        }
+
+        $repository = new OrderRepository();
+        $product = $repository->findProduct((int) $productId);
+        if ($product === null) {
+            Flight::notFound();
+            return;
+        }
+        $cart = $_SESSION['cart'] ?? [];
+        if (!is_array($cart)) {
+            $cart = [];
+        }
+        $currentQuantity = (int) ($cart[(string) $productId] ?? 0);
+        if ($quantity + $currentQuantity > (int) $product['stock']) {
+            $_SESSION['flash_error'] = 'La quantité demandée dépasse le stock disponible.';
+            Flight::redirect('/catalog/' . (int) $productId);
+            return;
+        }
+        if (!array_key_exists((string) $productId, $cart) && count($cart) >= 20) {
+            $_SESSION['flash_error'] = 'Le panier ne peut pas contenir plus de 20 références.';
+            Flight::redirect('/cart');
+            return;
+        }
+        $cart[(string) $productId] = $currentQuantity + $quantity;
+        $_SESSION['cart'] = $cart;
+        $_SESSION['flash'] = 'Sac ajouté au panier.';
+        Flight::redirect('/cart');
+    }
+
+    public static function updateCart(): void
+    {
+        require_role(['cliente']);
+        if (!verify_csrf()) {
+            Flight::halt(419, 'Session expirée');
+        }
+        $productId = filter_var($_POST['product_id'] ?? null, FILTER_VALIDATE_INT);
+        $action = (string) ($_POST['action'] ?? '');
+        $cart = $_SESSION['cart'] ?? [];
+        if (!$productId || !is_array($cart) || !array_key_exists((string) $productId, $cart)) {
+            $_SESSION['flash_error'] = 'Cet article n’est plus dans le panier.';
+            Flight::redirect('/cart');
+            return;
+        }
+        if ($action === 'remove') {
+            unset($cart[(string) $productId]);
+            $_SESSION['cart'] = $cart;
+            $_SESSION['flash'] = 'Article retiré du panier.';
+            Flight::redirect('/cart');
+            return;
+        }
+        if ($action !== 'update') {
+            Flight::halt(400, 'Action de panier invalide.');
+        }
+
+        $quantity = filter_var($_POST['quantity'] ?? null, FILTER_VALIDATE_INT);
+        $product = (new OrderRepository())->findProduct((int) $productId);
+        if (!$quantity || $quantity < 1 || $product === null || $quantity > (int) $product['stock']) {
+            $_SESSION['flash_error'] = 'Choisissez une quantité valide dans la limite du stock.';
+            Flight::redirect('/cart');
+            return;
+        }
+        $cart[(string) $productId] = $quantity;
+        $_SESSION['cart'] = $cart;
+        $_SESSION['flash'] = 'Panier mis à jour.';
+        Flight::redirect('/cart');
+    }
+
+    public static function checkout(): void
+    {
+        require_role(['cliente']);
+        if (!verify_csrf()) {
+            Flight::halt(419, 'Session expirée');
+        }
+        $cart = $_SESSION['cart'] ?? [];
+        if (!is_array($cart) || $cart === []) {
+            $_SESSION['flash_error'] = 'Ajoutez au moins un article avant de valider la commande.';
+            Flight::redirect('/cart');
+            return;
+        }
+        $items = [];
+        foreach ($cart as $productId => $quantity) {
+            $validatedId = filter_var($productId, FILTER_VALIDATE_INT);
+            $validatedQuantity = filter_var($quantity, FILTER_VALIDATE_INT);
+            if (!$validatedId || !$validatedQuantity || $validatedQuantity < 1) {
+                $_SESSION['flash_error'] = 'Le panier contient une quantité invalide.';
+                Flight::redirect('/cart');
+                return;
+            }
+            $items[] = ['product_id' => (int) $validatedId, 'quantity' => (int) $validatedQuantity];
+        }
+        try {
+            $orderId = (new OrderRepository())->create(
+                (int) $_SESSION['customer_id'],
+                (int) $_SESSION['user_id'],
+                $items
+            );
+        } catch (DomainException $exception) {
+            $_SESSION['flash_error'] = $exception->getMessage();
+            Flight::redirect('/cart');
+            return;
+        }
+        unset($_SESSION['cart']);
+        $_SESSION['flash'] = 'Commande créée. Le stock est réservé; choisissez ensuite le paiement simulé.';
+        Flight::redirect('/orders/' . $orderId);
     }
 
     private static function createForCustomerSelection(): void
@@ -155,11 +369,11 @@ final class OrderController
     {
         $role = $_SESSION['role'] ?? null;
         if (!in_array($role, ['cliente', 'vendeuse', 'admin'], true)) {
-            Flight::halt(403, 'Accès interdit');
+            forbidden();
         }
         $customerId = $role === 'cliente' ? ($_SESSION['customer_id'] ?? null) : null;
         if ($role === 'cliente' && $customerId === null) {
-            Flight::halt(403, 'Aucun profil cliente n’est associé à ce compte.');
+            forbidden('Aucun profil cliente n’est associé à ce compte.');
         }
         $repository = new OrderRepository();
         $order = $repository->find((int) $id, $customerId === null ? null : (int) $customerId);
@@ -173,7 +387,40 @@ final class OrderController
             'statuses' => self::STATUSES,
             'paymentStatuses' => self::PAYMENT_STATUSES,
             'canManage' => in_array($role, ['vendeuse', 'admin'], true),
+            'canSimulatePayment' => $role === 'cliente' &&
+                $order['payment_status'] !== 'paye' && $order['status'] !== 'annule',
         ]);
+    }
+
+    public static function simulatePayment(string $id): void
+    {
+        require_role(['cliente']);
+        if (!verify_csrf()) {
+            Flight::halt(419, 'Session expirée');
+        }
+        $operator = (string) ($_POST['operator'] ?? '');
+        if (!in_array($operator, self::PAYMENT_OPERATORS, true)) {
+            $_SESSION['flash_error'] = 'Choisissez un opérateur Mobile Money valide.';
+            Flight::redirect('/orders/' . (int) $id);
+            return;
+        }
+        try {
+            $updated = (new OrderRepository())->simulatePayment(
+                (int) $id,
+                (int) $_SESSION['customer_id'],
+                $operator
+            );
+        } catch (DomainException $exception) {
+            $_SESSION['flash_error'] = $exception->getMessage();
+            Flight::redirect('/orders/' . (int) $id);
+            return;
+        }
+        if (!$updated) {
+            Flight::notFound();
+            return;
+        }
+        $_SESSION['flash'] = 'Paiement simulé pour la démonstration; aucun transfert réel n’a été effectué.';
+        Flight::redirect('/orders/' . (int) $id);
     }
 
     public static function updateStatus(string $id): void
@@ -191,7 +438,8 @@ final class OrderController
         try {
             $updated = (new OrderRepository())->updateStatus((int) $id, $status, $paymentStatus);
         } catch (DomainException $exception) {
-            Flight::halt(400, $exception->getMessage());
+            $_SESSION['flash_error'] = $exception->getMessage();
+            Flight::redirect('/orders/' . (int) $id);
             return;
         }
         if (!$updated) {

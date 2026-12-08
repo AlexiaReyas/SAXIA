@@ -22,6 +22,15 @@ final class ProfileController
         }
         $pdo = Database::connection();
         $user = self::loadUser();
+        $passwordQuery = $pdo->prepare('SELECT password_hash FROM users WHERE id = :id AND is_active = 1');
+        $passwordQuery->execute(['id' => $_SESSION['user_id']]);
+        $passwordHash = $passwordQuery->fetchColumn();
+        if (!is_string($passwordHash) ||
+            !password_verify((string) ($_POST['current_password'] ?? ''), $passwordHash)) {
+            $_SESSION['flash_error'] = 'Le mot de passe actuel est incorrect.';
+            Flight::redirect('/profile');
+            return;
+        }
         $firstName = trim((string) ($_POST['first_name'] ?? ''));
         $lastName = trim((string) ($_POST['last_name'] ?? ''));
         $email = trim((string) ($_POST['email'] ?? ''));
@@ -40,6 +49,17 @@ final class ProfileController
         $statement = $pdo->prepare('SELECT COUNT(*) FROM users WHERE email = :email AND id != :id');
         $statement->execute(['email' => $email, 'id' => $_SESSION['user_id']]);
         if ((int) $statement->fetchColumn() > 0) {
+            $errors['email'] = 'Cette adresse e-mail est déjà utilisée.';
+        }
+        $customerEmail = $pdo->prepare(
+            'SELECT COUNT(*) FROM customers
+             WHERE email = :email AND (:customer_id IS NULL OR id != :customer_id)'
+        );
+        $customerEmail->execute([
+            'email' => $email,
+            'customer_id' => $user['customer_id'],
+        ]);
+        if ((int) $customerEmail->fetchColumn() > 0) {
             $errors['email'] = 'Cette adresse e-mail est déjà utilisée.';
         }
         if ($errors) {
@@ -61,7 +81,13 @@ final class ProfileController
                     'INSERT INTO customers (first_name, last_name, email, phone, address)
                      VALUES (:first_name, :last_name, :email, :phone, :address)'
                 );
-                $createCustomer->execute(compact('firstName', 'lastName', 'email', 'phone', 'address'));
+                $createCustomer->execute([
+                    'first_name' => $firstName,
+                    'last_name' => $lastName,
+                    'email' => $email,
+                    'phone' => $phone,
+                    'address' => $address,
+                ]);
                 $customerId = (int) $pdo->lastInsertId();
                 $link = $pdo->prepare('UPDATE users SET customer_id = :customer_id WHERE id = :id');
                 $link->execute(['customer_id' => $customerId, 'id' => $_SESSION['user_id']]);

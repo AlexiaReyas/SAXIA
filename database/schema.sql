@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS products (
     category_id INTEGER NOT NULL,
     name TEXT NOT NULL,
     description TEXT,
+    image_path TEXT,
     price_ariary INTEGER NOT NULL CHECK (price_ariary >= 0),
     stock INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0),
     is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),

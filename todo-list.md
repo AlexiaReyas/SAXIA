@@ -104,28 +104,28 @@
 
 ## 10. Interface finale
 
-- [ ] Implémenter le menu selon les rôles.
-- [ ] Utiliser les composants visuels dans toute l’application.
-- [ ] Afficher clairement le nom du rôle connecté.
-- [ ] Ajouter les messages de succès et d’erreur.
-- [ ] Ajouter les états de chargement et de liste vide.
-- [ ] Empêcher les actions interdites côté interface et côté serveur.
+- [x] Implémenter le menu selon les rôles.
+- [x] Utiliser les composants visuels dans toute l’application.
+- [x] Afficher clairement le nom du rôle connecté.
+- [x] Ajouter les messages de succès et d’erreur.
+- [x] Ajouter les états de chargement et de liste vide.
+- [x] Empêcher les actions interdites côté interface et côté serveur.
 - [ ] Tester l’affichage sur mobile, tablette et ordinateur.
 - [ ] Vérifier les zones tactiles et la navigation au clavier.
 - [ ] Vérifier les contrastes avec les outils de navigateur.
 
 ## 11. Vérifications et sécurité
 
-- [ ] Tester l’inscription.
-- [ ] Tester la connexion avec un mauvais mot de passe.
-- [ ] Tester la déconnexion.
-- [ ] Tester une action réservée avec un rôle insuffisant.
-- [ ] Modifier un identifiant dans l’adresse pour vérifier l’isolation des données.
-- [ ] Tester une suppression avec confirmation.
-- [ ] Tester un identifiant inexistant.
-- [ ] Vérifier qu’aucune erreur technique n’est affichée aux utilisateurs.
-- [ ] Vérifier que les mots de passe ne sont jamais stockés en clair.
-- [ ] Vérifier les validations côté serveur, pas seulement côté navigateur.
+- [x] Tester l’inscription.
+- [x] Tester la connexion avec un mauvais mot de passe.
+- [x] Tester la déconnexion.
+- [x] Tester une action réservée avec un rôle insuffisant.
+- [x] Modifier un identifiant dans l’adresse pour vérifier l’isolation des données.
+- [x] Tester une suppression avec confirmation.
+- [x] Tester un identifiant inexistant.
+- [x] Vérifier qu’aucune erreur technique n’est affichée aux utilisateurs.
+- [x] Vérifier que les mots de passe ne sont jamais stockés en clair.
+- [x] Vérifier les validations côté serveur, pas seulement côté navigateur.
 
 ## 12. Livrables
 

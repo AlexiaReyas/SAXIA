@@ -4,8 +4,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Clientes - Saxia</title>
-</head>
+<link rel="stylesheet" href="/css/saxia.css"></head>
 <body>
+<?php require APP_VIEW_PATH . '/partials/header.php'; ?>
     <?php if (!empty($_SESSION['flash'])): ?>
         <p role="status"><?= htmlspecialchars($_SESSION['flash']) ?></p>
         <?php unset($_SESSION['flash']); ?>
@@ -26,7 +27,7 @@
     </form>
     <p><a href="/customers/create">Ajouter une cliente</a></p>
     <?php if (!$customers): ?>
-        <p>Aucune cliente trouvée.</p>
+        <p class="empty">Aucune cliente trouvée.</p>
     <?php else: ?>
         <table>
             <thead>
@@ -58,5 +59,6 @@
             <?php endfor; ?>
         </nav>
     <?php endif; ?>
+<?php require APP_VIEW_PATH . '/partials/footer.php'; ?>
 </body>
 </html>

@@ -32,17 +32,24 @@ function require_role(array $roles): void
     $role = $_SESSION['role'] ?? null;
 
     if (!is_string($role) || !in_array($role, $roles, true)) {
-        Flight::halt(403, 'Accès interdit');
+        forbidden();
     }
 }
 
+function forbidden(string $message = 'Votre rôle ne permet pas cette action.'): never
+{
+    Flight::halt(403, Flight::view()->fetch('errors/403', ['message' => $message]));
+}
+
 Flight::map('notFound', function () {
+    http_response_code(404);
     Flight::response()->status(404);
     Flight::render('errors/404');
 });
 
 Flight::map('error', function (Throwable $exception) {
     error_log((string) $exception);
+    http_response_code(500);
     Flight::response()->status(500);
     Flight::render('errors/500');
 });
@@ -51,7 +58,7 @@ Flight::set('flight.views.path', __DIR__ . '/views');
 define('APP_VIEW_PATH', __DIR__ . '/views');
 
 Flight::route('GET /', function () {
-    Flight::render('hello', ['title' => 'Saxia']);
+    CatalogController::home();
 });
 
 Flight::route('GET /register', [AuthController::class, 'registerForm']);
@@ -94,8 +101,13 @@ Flight::route('GET /orders/create', [OrderController::class, 'createForm']);
 Flight::route('POST /orders', [OrderController::class, 'create']);
 Flight::route('GET /orders/new', [OrderController::class, 'customerCreateForm']);
 Flight::route('POST /orders/new', [OrderController::class, 'customerCreate']);
+Flight::route('GET /cart', [OrderController::class, 'cart']);
+Flight::route('POST /cart/items', [OrderController::class, 'addToCart']);
+Flight::route('POST /cart/update', [OrderController::class, 'updateCart']);
+Flight::route('POST /cart/checkout', [OrderController::class, 'checkout']);
 Flight::route('GET /orders/@id', [OrderController::class, 'show']);
 Flight::route('POST /orders/@id/status', [OrderController::class, 'updateStatus']);
+Flight::route('POST /orders/@id/simulate-payment', [OrderController::class, 'simulatePayment']);
 
 Flight::route('GET /dashboard', [DashboardController::class, 'index']);
 Flight::route('GET /profile', [ProfileController::class, 'show']);

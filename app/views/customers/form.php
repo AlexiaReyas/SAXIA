@@ -4,8 +4,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= $customer ? 'Modifier une cliente' : 'Ajouter une cliente' ?> - Saxia</title>
-</head>
+<link rel="stylesheet" href="/css/saxia.css"></head>
 <body>
+<?php require APP_VIEW_PATH . '/partials/header.php'; ?>
     <h1><?= $customer ? 'Modifier une cliente' : 'Ajouter une cliente' ?></h1>
     <form method="post" action="<?= $customer ? '/customers/' . (int) $customer['id'] : '/customers' ?>">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
@@ -30,5 +31,6 @@
         <button type="submit"><?= $customer ? 'Enregistrer' : 'Ajouter' ?></button>
     </form>
     <a href="/customers">Annuler</a>
+<?php require APP_VIEW_PATH . '/partials/footer.php'; ?>
 </body>
 </html>

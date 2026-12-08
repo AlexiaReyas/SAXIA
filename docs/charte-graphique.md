@@ -1,61 +1,57 @@
 # Charte graphique Saxia
 
-Version de travail pour les maquettes du projet. Elle reprend le bordeaux, le rose poudré, le sac illustré et la typographie élégante du logo fourni. Les profils et parcours sont des hypothèses à valider avec des personnes utilisatrices.
+Cette charte reprend le thème visuel fourni dans `templete.html` : bordeaux, rose poudré, fond crème, illustration de sac et contraste entre titres élégants et interface lisible. Les maquettes, personas et parcours sont conservés dans `docs/maquettes/` et `docs/personas-parcours.md`.
 
 ## Palette
 
 | Rôle | Couleur | Utilisation |
 |---|---|---|
-| Bordeaux Saxia | `#7A003C` | Navigation active, liens, boutons principaux, titres |
-| Rose poudré | `#D8A1BF` | Décoration, puces, accents et surfaces non textuelles |
-| Fond rosé très clair | `#FFF9FC` | Fond général |
-| Surface | `#FFFFFF` | Cartes, tableaux, formulaires |
-| Texte principal | `#262127` | Texte courant et titres |
-| Texte secondaire | `#5F5961` | Aide, métadonnées et libellés secondaires |
-| Succès | `#26734D` | État réussi, toujours accompagné d’un libellé ou d’une icône |
-| Erreur | `#B42318` | Erreur et action destructive |
-| Avertissement | `#B54708` | Stock bas et attention requise |
-| Bordure | `#DDD4DA` | Séparation, contour de champ |
-
-Le rose poudré ne sert pas de couleur de texte sur fond blanc : son contraste est trop faible. Les états ne sont jamais indiqués par la couleur seule.
+| Bordeaux | `#600031` | En-tête, boutons principaux, liens et éléments de marque |
+| Bordeaux doux | `#7A1A47` | Libellés accentués lisibles sur fond clair |
+| Rose poudré | `#DFCBD6` | Illustration et surfaces décoratives |
+| Rose clair | `#F3E3EA` | Survol et fond de mise en évidence |
+| Crème | `#FBF3F6` | Fond général |
+| Surface | `#FFFFFF` | Cartes, tableaux et formulaires |
+| Texte principal | `#351525` | Texte courant |
+| Texte secondaire | `#6B5360` | Aide et métadonnées |
+| Mauve | `#B0708E` | Décoration uniquement : contraste trop faible pour du petit texte sur crème |
+| Champagne | `#C9A27E` | Détail décoratif de l’illustration, jamais texte |
+| Succès | `#185A3A` sur `#E5F4EB` | Confirmation avec libellé explicite |
+| Erreur | `#8D1C14` sur `#FDE8E6` | Erreur avec message explicite |
 
 ## Contrastes calculés
 
-Ratios calculés avec la formule de luminance relative WCAG 2.2. Pour du texte normal, le seuil AA est 4,5:1 ; pour du grand texte, 3:1.
+Calculs avec la formule de luminance relative WCAG 2.2. Le seuil AA est 4,5:1 pour le texte courant et 3:1 pour le grand texte. Les ratios ci-dessous ont été calculés pour les couleurs réellement utilisées dans l'interface.
 
-| Texte / premier plan | Arrière-plan | Ratio | Résultat pour texte normal |
+| Texte / premier plan | Arrière-plan | Ratio | Résultat pour texte courant |
 |---|---|---:|---|
-| Bordeaux `#7A003C` | Blanc `#FFFFFF` | 11,09:1 | Conforme |
-| Bordeaux `#7A003C` | Fond rosé `#FFF9FC` | 10,68:1 | Conforme |
-| Texte principal `#262127` | Blanc `#FFFFFF` | 15,80:1 | Conforme |
-| Texte secondaire `#5F5961` | Blanc `#FFFFFF` | 6,80:1 | Conforme |
-| Succès `#26734D` | Blanc `#FFFFFF` | 5,77:1 | Conforme |
-| Erreur `#B42318` | Blanc `#FFFFFF` | 6,57:1 | Conforme |
-| Avertissement `#B54708` | Blanc `#FFFFFF` | 5,43:1 | Conforme |
-| Rose poudré `#D8A1BF` | Blanc `#FFFFFF` | 2,15:1 | Non conforme pour du texte |
-| Texte principal `#262127` | Rose poudré `#D8A1BF` | 7,35:1 | Conforme |
+| Bordeaux `#600031` | Crème `#FBF3F6` | 12,49:1 | Conforme |
+| Crème `#FBF3F6` | Bordeaux `#600031` | 12,49:1 | Conforme |
+| Bordeaux `#600031` | Rose poudré `#DFCBD6` | 8,85:1 | Conforme |
+| Bordeaux doux `#7A1A47` | Crème `#FBF3F6` | 9,32:1 | Conforme |
+| Texte principal `#351525` | Crème `#FBF3F6` | 14,98:1 | Conforme |
+| Texte secondaire `#6B5360` | Crème `#FBF3F6` | 6,35:1 | Conforme |
+| Succès `#185A3A` | Vert clair `#E5F4EB` | 7,21:1 | Conforme |
+| Erreur `#8D1C14` | Rouge clair `#FDE8E6` | 7,74:1 | Conforme |
 
-Les contrôles interactifs utilisent le bordeaux ou le texte principal. Le rose peut servir de fond décoratif avec du texte principal, jamais de texte rose pâle sur blanc.
+Le mauve `#B0708E` sur crème mesure 3,47:1 : il est donc réservé aux éléments décoratifs ou non textuels. Les états ne sont jamais indiqués par la couleur seule. [Source : W3C WCAG 2.2 - Contrast Minimum](https://www.w3.org/TR/WCAG22/#contrast-minimum)
 
-## Typographie
+## Typographie et mise en page
 
-- Titres de marque et accroches : Georgia, serif, avec parcimonie.
-- Interface, tableaux et formulaires : `Segoe UI`, Arial, sans-serif.
-- Texte courant : 16 px, interligne d’au moins 1,5.
-- Titres de page : 28–32 px ; sections : 20–24 px ; métadonnées : 14 px minimum.
-- Les noms de produits ou d’utilisateurs ne sont jamais affichés en capitales forcées.
+- Titres : Cormorant Garamond; textes et formulaires : Raleway; Georgia et system-ui sont les polices de secours si les polices web ne sont pas disponibles.
+- Taille de base : 16 px; les tailles de titres sont fluides selon la largeur de l'écran.
+- Contenu centré avec une largeur maximale de 1160 px; les cartes du catalogue passent en une colonne sur petit écran.
+- Les seuils responsive de 980 px et 680 px sont des décisions d'implémentation à valider sur appareils réels, pas des seuils normatifs.
+- Les espacements, rayons et compositions sont définis dans le style partagé des vues PHP afin d'éviter les variantes entre pages.
 
-## Grille, espacement et composants
+## Cibles et états interactifs
 
-- Grille bureau : 12 colonnes, contenu centré, largeur maximale de 1280 px.
-- Navigation de gestion : colonne latérale d’environ 240 px, repliée sous forme de barre compacte sur petit écran.
-- Espacements sur une échelle de 4 px : 4, 8, 12, 16, 24, 32 et 48 px.
-- Cartes blanches, coins légèrement arrondis et bordure discrète.
-- Bouton principal bordeaux/blanc ; secondaire blanc/bordeaux ; destructif rouge et confirmé explicitement.
-- Champs de formulaire avec libellé visible, aide et erreur associée au champ.
-- Cible interactive visée : au moins 44 × 44 px ; focus clavier visible.
-- États vide, chargement, succès, erreur et désactivé prévus pour chaque écran concerné.
+Les boutons, champs et cibles principales visent une hauteur minimale de 44 px. La cible de 44 × 44 pixels CSS reprend le critère amélioré WCAG 2.2 Target Size (Enhanced), niveau AAA; le niveau AA prévoit un seuil distinct de 24 px sous conditions. [Source : W3C - Target Size Enhanced](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html)
 
-## Logo
+Le focus clavier est visible, la navigation mobile dispose d'un bouton de menu avec son état annoncé, et les animations sont réduites si le système le demande. Les états de succès, d'erreur, de chargement, de liste vide et d'accès interdit sont accompagnés de texte.
 
-Les fichiers `docs/maquettes/assets/saxia-logo-original.png` et `saxia-campagne-originale.png` conservent les visuels fournis. Les variantes SVG sont des adaptations vectorielles de maquette : logo bordeaux sur fond clair, logo clair sur fond sombre et icône compacte. Pour un usage commercial, les valider avec la personne propriétaire du logo et les remplacer par les exports officiels vectoriels s’ils existent.
+## Logo et sources de conception
+
+Le logo est représenté par un pictogramme de sac construit en CSS et le nom Saxia. Les visuels originaux et leurs adaptations de maquette restent dans `docs/maquettes/assets/`. Pour un usage commercial, les exports doivent être validés par la personne propriétaire du logo. Le prototype `templete.html` sert de référence visuelle; son JavaScript en mémoire, ses mots de passe de démonstration et ses données ne sont pas repris dans l'application.
+
+Les personas sont des hypothèses et non des résultats de recherche. Le protocole de test est dans `docs/maquettes/test-utilisateur.md`; les essais auprès d'au moins deux personnes ainsi que les vérifications réelles sur navigateur restent à effectuer.

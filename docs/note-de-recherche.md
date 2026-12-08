@@ -10,7 +10,7 @@ Les mots de passe seront hachés avec `password_hash()` et vérifiés avec `pass
 
 ### Session ou jeton
 
-Saxia utilisera une session côté serveur pour l'interface PHP. Après connexion, PHP conserve un identifiant de session dans un cookie et les données importantes restent côté serveur. Un jeton JWT serait plus adapté à une API indépendante ou à un usage mobile, mais ajoute une complexité inutile à ce projet. Le cookie sera défini en HTTP-only, avec `Secure` en production et `SameSite=Lax` ou plus strict si possible. [Source : OWASP Session Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
+Saxia utilise une session côté serveur pour l'interface PHP. Le cookie est HTTP-only, SameSite=Lax et Secure sur HTTPS. La session expire après **30 minutes d'inactivité** ou **8 heures au total**; la première durée est un choix de projet qui équilibre confort et protection, la seconde correspond à la limite supérieure de l'exemple OWASP pour une journée de travail. Ces limites sont appliquées côté serveur et devront être réévaluées à l'hébergement. [Sources : OWASP Session Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html), [OWASP WSTG - Session Timeout](https://github.com/OWASP/wstg/blob/master/document/10-Session_Management/07-Session_Timeout.md)
 
 ### Authentification et autorisation
 
@@ -31,13 +31,13 @@ L'authentification vérifie l'identité de la personne à partir de ses identifi
 | Voir le tableau de bord | Non | Non | Oui | Oui |
 | Gérer les comptes et les droits | Non | Non | Non | Oui |
 
-Chaque cliente ne pourra consulter que ses propres données. Une vendeuse pourra créer une cliente sans compte lorsque la commande provient de WhatsApp ou Facebook. Ces droits devront être vérifiés à chaque accès aux données concernées.
+Correspondance avec les rôles génériques du cahier : Visiteur → Visiteur, Utilisateur → Cliente, Gestionnaire → Vendeuse, Administrateur → Admin. La Vendeuse regroupe les tâches commerciales de saisie et de suivi; l'Admin garde les fonctions d'administration. Chaque cliente ne consulte que ses commandes. La vendeuse peut créer une cliente sans compte et passer une commande reçue par Facebook ou WhatsApp. Ces droits sont vérifiés côté serveur sur les routes.
 
 ## 3. Navigation
 
 ### Route
 
-Une route associe une méthode HTTP et une adresse à une fonction du contrôleur. Par exemple, `/clients/123` identifie une demande de lecture de la cliente 123. FlightPHP permet de centraliser ces correspondances dans `app/routes.php`, avec des paramètres dans l'adresse. Cette organisation rend les écrans accessibles par une adresse stable et facilite les contrôles d'autorisation. [Source : Documentation FlightPHP - Routing](https://docs.flightphp.com/learn/routing)
+Une route associe une méthode HTTP et une adresse à une fonction du contrôleur. FlightPHP centralise les correspondances dans `app/routes.php`; les écrans utilisent des adresses distinctes, par exemple `/customers`, `/customers/123`, `/orders` et `/orders/123`. Les adresses de l'application sont en anglais, mais suivent le même principe que `/clients` et `/commandes/12` dans le cahier. Chaque route protégée vérifie le rôle et la propriété de la commande côté serveur. [Source : Documentation FlightPHP - Routing](https://docs.flightphp.com/learn/routing)
 
 ### Adresse inexistante
 
@@ -47,7 +47,7 @@ Pour une adresse inconnue, l'application affichera une page 404 conviviale sans 
 
 ### Pagination
 
-La pagination sera réalisée côté serveur afin de limiter les données transférées vers le navigateur. Une requête SQLite utilisera `LIMIT` et `OFFSET`, avec un nombre de résultats fixé par page. Cette solution convient à une petite application mais restera prévisible même si le nombre de données augmente. Le nombre exact d'éléments par page sera confirmé après test. [Source : SQLite - LIMIT/OFFSET](https://www.sqlite.org/lang_select.html)
+La pagination est réalisée côté serveur avec SQLite `LIMIT` et `OFFSET`: 10 résultats sur les listes de gestion et 12 produits dans le catalogue public. Ces tailles sont des choix d'interface adaptés à une boutique de petite taille, pas des seuils normatifs; elles seront ajustées après essais. Les tris utilisent des valeurs autorisées définies dans le code. [Source : SQLite - LIMIT/OFFSET](https://www.sqlite.org/lang_select.html)
 
 ### Tri, recherche et filtres
 
@@ -57,7 +57,7 @@ Le tri, la recherche et les filtres seront exécutés côté serveur avant l'app
 
 ### Problème N+1
 
-Le problème N+1 apparaît lorsqu'une requête principale charge plusieurs lignes, puis lorsqu'une nouvelle requête est envoyée pour chaque relation. Saxia évitera ce problème en utilisant des jointures ou en chargeant les données liées avec un nombre limité de requêtes. Par exemple, une liste de commandes pourra récupérer son client avec une jointure ou une seconde requête regroupée. [Source : Microsoft Learn - Entity Framework performance](https://learn.microsoft.com/fr-fr/ef/core/performance/efficient-querying)
+Le problème N+1 apparaît lorsqu'une requête principale charge plusieurs lignes, puis lorsqu'une nouvelle requête est envoyée pour chaque relation. La fiche cliente charge ses commandes par un `LEFT JOIN`; la fiche commande charge sa cliente et ses lignes via des jointures sur les produits. Les listes de commandes joignent également les clientes. [Source : Microsoft Learn - Efficient Querying](https://learn.microsoft.com/fr-fr/ef/core/performance/efficient-querying)
 
 ### Identifiant inexistant
 
@@ -79,7 +79,7 @@ Une suppression logique sera privilégiée pour les données métier liées à u
 
 Pour une commande, la suppression logique sera à privilégier afin de conserver les lignes de commande et les traces de paiement. Pour une cliente liée à plusieurs commandes, la suppression définitive sera bloquée ou remplacée par une désactivation. Le choix final sera documenté dans le modèle de données.
 
-Lorsqu'une commande est créée, son prix est copié dans chaque ligne et la quantité est réservée immédiatement sur le stock. Si la vendeuse annule une commande non livrée, les quantités sont restituées dans une transaction. Une commande livrée ou annulée est considérée comme terminale afin d'éviter une restitution de stock en double.
+Lors de la validation du panier, le prix courant est copié dans chaque ligne et la quantité est réservée dans une transaction. L'annulation d'une commande restitue le stock dans une transaction; les statuts livré et annulé sont terminaux pour éviter les restitutions en double. Une expiration automatique des commandes non payées n'est pas implémentée : la vendeuse peut les annuler manuellement. Le paiement Mobile Money est une simulation sans appel à un opérateur; la préparation et la livraison sont refusées côté serveur tant qu'un paiement n'a pas déjà été confirmé dans une requête précédente.
 
 ## 8. Tableau de bord
 
@@ -87,7 +87,7 @@ Les indicateurs seront adaptés à l'activité réelle : nombre de clientes, nom
 
 ## 9. Profil
 
-La modification du nom, de l'adresse ou du téléphone pourra être faite après confirmation du mot de passe courant. La modification de l'adresse e-mail ou du mot de passe devra exiger une vérification supplémentaire, telle que le mot de passe actuel ou une procédure par e-mail. En niveau avancé, la réinitialisation par e-mail devra utiliser un lien unique à durée limitée et à usage unique.
+La modification du profil, y compris du nom, de l'adresse, du téléphone et de l'e-mail, exige le mot de passe courant et une validation serveur. Le changement de mot de passe exige également l'ancien mot de passe. La réinitialisation par e-mail est implémentée au niveau avancé avec un jeton à usage unique qui expire après **1 heure**; l'envoi nécessite un serveur SMTP configuré. [Source : OWASP Forgot Password Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html)
 
 ## 10. Retour utilisateur
 
@@ -105,17 +105,17 @@ Le menu sera organisé par domaine : Tableau de bord, Clientes, Sacs, Catégorie
 
 ## 13. Charte graphique
 
-La charte graphique conservera le bordeaux `#7A003C` comme couleur principale, inspirée du logo Saxia. Le rose clair sera réservé aux accents, tandis que les fonds resteront majoritairement blancs ou blanc rosé `#FFF9FC`. Les couleurs vertes, rouges et orange seront réservées aux états de succès, d'erreur et d'avertissement.
+L'interface reprend le modèle fourni : bordeaux `#600031`, rose poudré `#DFCBD6`, fond crème `#FBF3F6`, mauve `#B0708E` et champagne `#C9A27E` réservé aux détails décoratifs. Les titres utilisent Cormorant Garamond et l'interface Raleway, avec des polices de secours locales. Le mauve et le champagne ne servent pas au texte courant sur fond clair lorsque leur contraste est insuffisant.
 
 Les composants devront utiliser une typographie lisible pour les interfaces. Les titres peuvent conserver une police avec empattement élégante, mais les textes administratifs devront rester lisibles dans une police sans empattement. Les espacements et tailles finales seront documentés après validation des maquettes.
 
 ## 14. Mise en forme
 
-L'interface utilisera une grille régulière, des espacements cohérents, des cartes et une hiérarchie typographique claire. Une échelle simple pourra suivre des valeurs multiples de 4 px, par exemple 4, 8, 16, 24, 32 et 48 px. La taille exacte sera vérifiée sur les écrans finaux et justifiée dans la documentation. [Source : Material Design - Spacing methods](https://m3.material.io/foundations/layout/understanding-layout/spacing)
+L'interface utilise une grille fluide, un contenu limité à 1160 px, des cartes et une hiérarchie responsive. Les boutons et champs visent **44 px** de hauteur; les titres et espacements sont fluides et adaptés aux vues mobiles. Les tailles exactes sont des décisions d'interface à vérifier sur téléphone, tablette et ordinateur, et non des exigences imposées par le cahier. [Source : Material Design - Spacing methods](https://m3.material.io/foundations/layout/understanding-layout/spacing)
 
 ## 15. Couleurs et accessibilité
 
-Les textes normaux devront atteindre un contraste minimal de 4,5:1 sur leur arrière-plan. Les textes grands devront atteindre au moins 3:1 selon WCAG. Les couleurs ne devront jamais être la seule indication d'un état : chaque état devra comporter une icône ou une étiquette. Les boutons auront une zone minimale de 44 × 44 px autant que possible. [Source : W3C WCAG 2.2 - Contrast Minimum](https://www.w3.org/TR/WCAG22/#contrast-minimum)
+Le seuil WCAG AA retenu est **4,5:1** pour le texte courant et **3:1** pour le grand texte. Le critère amélioré de taille des cibles recommande **44 × 44 pixels CSS**; Saxia vise cette dimension pour les contrôles importants. Les couleurs ne sont jamais la seule indication d'un état. [Sources : W3C WCAG 2.2 - Contrast Minimum](https://www.w3.org/TR/WCAG22/#contrast-minimum), [W3C - Target Size Enhanced](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html)
 
 Les valeurs finales de contraste devront être calculées pour chaque combinaison utilisée dans les maquettes. Aucun blanc sur rose très clair ne sera conservé si le calcul ne respecte pas les seuils.
 
@@ -127,13 +127,13 @@ Cette bibliothèque interne évitera les styles différents d'un écran à l'aut
 
 ## 17. Maquettes
 
-Les maquettes seront réalisées dans Figma, outil permettant de créer des écrans interactifs et de les partager avec le binôme. Les écrans essentiels seront la connexion, l'inscription, le tableau de bord, les listes, les détails, les formulaires, la confirmation de suppression, la 404 et les erreurs d'autorisation.
+Les maquettes, la charte, les deux personas et leurs parcours sont conservés dans `docs/maquettes/`, `docs/charte-graphique.md` et `docs/personas-parcours.md`. Les vues PHP ont maintenant des routes propres pour l'accueil, le catalogue, les listes, les détails, les formulaires, la 404 et l'accès interdit.
 
 Les maquettes devront inclure les états vide, chargement, succès et erreur. Elles seront mises dans `docs/maquettes/` au format PDF, PNG ou lien HTML partagé. [Source : Figma - Presentations and prototypes](https://help.figma.com/hc/fr/articles/360040314193)
 
 ## 18. Test utilisateur
 
-Le test pourra être réalisé avec les deux membres du binôme et deux personnes extérieures simples. Chaque participant recevra une tâche précise, par exemple « trouver une commande » ou « ajouter une cliente », sans explication détaillée. L'observateur devra noter les difficultés, les hésitations et les actions incorrectes.
+Le protocole prévoit au moins deux personnes, avec tâches cliente et vendeuse, et une grille de résultats vierge dans `docs/maquettes/test-utilisateur.md`. Les tests réels ne sont pas encore réalisés; aucun résultat ni changement issu de participants n'est inventé.
 
 Entre trois et cinq utilisateurs permettent souvent d'identifier plusieurs problèmes importants avec peu de moyens. Les résultats devront être résumés avec les changements apportés aux maquettes. [Source : Nielsen Norman Group - How to Conduct a Heuristic Evaluation](https://www.nngroup.com/articles/how-to-conduct-a-heuristic-evaluation/)
 
@@ -145,20 +145,16 @@ Le projet doit conserver Composer pour gérer FlightPHP et ses dépendances. Cet
 
 ### Réinitialisation de mot de passe et journal d'audit
 
-La réinitialisation est réalisable avec un serveur SMTP configuré par variables d'environnement. La base ne conserve que l'empreinte SHA-256 du jeton aléatoire ; le lien expire après une heure et ne peut être utilisé qu'une fois. L'envoi utilise PHPMailer, TLS/SSL et une configuration séparée des sources.
+La réinitialisation est implémentée avec un serveur SMTP configuré par variables d'environnement. La base ne conserve que l'empreinte SHA-256 du jeton aléatoire; le lien expire après une heure et ne peut être utilisé qu'une fois. L'envoi utilise PHPMailer, TLS/SSL et une configuration séparée des sources.
 
 Le journal `audit_logs` enregistre l'acteur, son rôle, le type d'action, l'entité concernée et des détails non sensibles. Son écran est réservé au rôle Admin. Les mots de passe, les jetons et les secrets SMTP ne sont jamais journalisés. Corbeille et historique détaillé ne sont pas inclus dans le périmètre retenu.
 
 ## 20. Points encore ouverts
 
 - les noms du binôme et les numéros ETU ;
-- le choix définitif de l'hébergement ;
-- le nombre d'éléments affichés par page ;
-- le modèle exact des statuts de commande ;
-- la validation des paiements hors ligne ;
-- le choix entre suppression logique et définitive pour chaque entité ;
-- la mise en œuvre complète ou optionnelle du mot de passe oublié ;
-- les indicateurs exacts du tableau de bord ;
-- les valeurs finales de typographie et d'espacement ;
-- l'hébergement des e-mails éventuels ;
-- les données personnelles conservées après suppression.
+- le choix définitif de l'hébergement et la configuration HTTPS/SMTP ;
+- la réalisation des tests d'interface avec au moins deux personnes et les corrections qui en découleront ;
+- les tests visuels réels sur mobile, tablette, clavier et outils de contraste ;
+- l'expiration automatique éventuelle des commandes non payées ;
+- l'intégration réelle d'un prestataire Mobile Money : le parcours actuel est une simulation pédagogique ;
+- la durée de conservation des données après suppression logique.

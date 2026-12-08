@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="fr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title><?= $isCustomer ? 'Mes commandes' : 'Commandes' ?> - Saxia</title></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title><?= $isCustomer ? 'Mes commandes' : 'Commandes' ?> - Saxia</title><link rel="stylesheet" href="/css/saxia.css"></head>
 <body>
-    <nav><a href="/">Accueil</a><?php if (!$isCustomer): ?> | <a href="/dashboard">Tableau de bord</a><?php endif; ?></nav>
+<?php require APP_VIEW_PATH . '/partials/header.php'; ?>
     <?php if (!empty($_SESSION['flash'])): ?><p role="status"><?= htmlspecialchars($_SESSION['flash']) ?></p><?php unset($_SESSION['flash']); endif; ?>
     <h1><?= $isCustomer ? 'Mes commandes' : 'Commandes' ?></h1>
     <?php if (!$isCustomer): ?>
@@ -19,7 +19,7 @@
     <?php else: ?>
         <p><a href="/orders/new">Passer une commande</a></p>
     <?php endif; ?>
-    <?php if (!$orders): ?><p>Aucune commande trouvée.</p><?php else: ?>
+    <?php if (!$orders): ?><p class="empty">Aucune commande trouvée.</p><?php else: ?>
         <table>
             <thead><tr><th>N°</th><?php if (!$isCustomer): ?><th>Cliente</th><?php endif; ?><th>Date</th><th>Statut</th><th>Paiement</th><th>Total (Ar)</th><th></th></tr></thead>
             <tbody>
@@ -42,5 +42,6 @@
             <?php if ($number === $page): ?><strong><?= $number ?></strong><?php else: ?><a href="/orders?q=<?= urlencode($search) ?>&status=<?= urlencode($status) ?>&page=<?= $number ?>"><?= $number ?></a><?php endif; ?>
         <?php endfor; ?>
     </nav><?php endif; ?>
+<?php require APP_VIEW_PATH . '/partials/footer.php'; ?>
 </body>
 </html>

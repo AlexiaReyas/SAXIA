@@ -34,6 +34,8 @@ Saxia vend ses sacs d'abord via une page Facebook. Les commandes arrivent par me
 | **Admin** | Responsable des comptes et des droits | Administrateur |
 
 > Le cahier des charges définit quatre rôles génériques. Pour Saxia, ils sont renommés et adaptés au contexte : la cliente a son propre espace, et la vendeuse regroupe la saisie des commandes et la gestion de l'activité. Ce choix est à justifier dans la note de recherche.
+>
+> Correspondance retenue : Visiteur → Visiteur, Utilisateur → Cliente, Gestionnaire → Vendeuse, Administrateur → Admin. La Cliente représente le compte acheteur; la Vendeuse regroupe la gestion commerciale et la saisie des commandes reçues par Facebook ou WhatsApp. L’Admin conserve les fonctions réservées aux comptes et au journal d’audit.
 
 ### Droits par rôle
 
@@ -42,7 +44,8 @@ Saxia vend ses sacs d'abord via une page Facebook. Les commandes arrivent par me
 | Voir la vitrine et le catalogue | oui | oui | oui | oui |
 | S'inscrire et se connecter | oui | oui | oui | oui |
 | Modifier son profil et son mot de passe | non | oui | oui | oui |
-| Voir ses propres commandes | non | oui | oui | oui |
+| Voir ses propres commandes | non | oui | non | non |
+| Consulter et gérer toutes les commandes | non | non | oui | oui |
 | Passer une commande | non | oui | oui | oui |
 | Voir la liste de toutes les clientes | non | non | oui | oui |
 | Gérer les commandes (statut, paiement, livraison) | non | non | oui | oui |
@@ -62,10 +65,13 @@ Saxia vend ses sacs d'abord via une page Facebook. Les commandes arrivent par me
 **Niveau 2, complet** *(à cocher selon l'avancement)*
 - [x] Catalogue public, gestion des sacs, des catégories et des stocks
 - [x] Création et gestion des commandes et des lignes de commande
-- [x] Espace Cliente : mes commandes et passage d'une commande
+- [x] Espace Cliente : panier, mes commandes et passage d'une commande
 - [x] Tri, recherche, filtres et pagination
 - [x] Tableau de bord (indicateurs et graphique)
 - [x] Profil et changement de mot de passe
+- [x] Fiches cliente avec historique de commandes et fiches commande avec lignes liées
+- [x] Photos produit enregistrées sous un nom aléatoire après validation serveur
+- [x] Panier en session serveur et parcours de paiement explicitement simulé
 
 **Niveau 3, avancé** *(optionnel)*
 - [x] Mot de passe oublié et réinitialisation par e-mail (SMTP configurable)
@@ -78,7 +84,7 @@ Saxia vend ses sacs d'abord via une page Facebook. Les commandes arrivent par me
 
 - PHP 8.1 ou plus
 - Composer
-- Extension `pdo_sqlite` activée (vérifier avec `php -m | grep pdo_sqlite`)
+- Extension `pdo_sqlite` activée (PowerShell : `php -m | Select-String pdo_sqlite`)
 
 ### Étapes
 
@@ -104,6 +110,8 @@ Ouvrir ensuite <http://localhost:8000> dans le navigateur.
 Le formulaire de mot de passe oublié est disponible à `/forgot-password`. Pour envoyer les liens, définir les variables d’environnement avant de lancer PHP : `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_ENCRYPTION` (`tls` ou `ssl`), `MAIL_FROM_EMAIL`, et éventuellement `MAIL_FROM_NAME` et `SAXIA_BASE_URL`. Les identifiants SMTP ne doivent jamais être ajoutés au dépôt. Sans ces variables, l’application indique explicitement que l’envoi n’est pas configuré.
 
 Le journal d’audit est consultable uniquement par un Admin à `/admin/audit`. Il enregistre les actions et identifiants d’entités, mais ni les mots de passe, ni les jetons de réinitialisation.
+
+Les sessions sont limitées à 30 minutes d’inactivité et 8 heures au total; le cookie est HTTP-only, SameSite=Lax et Secure sur HTTPS. Ce sont des choix de projet à réévaluer selon le contexte d’hébergement, suivant les recommandations OWASP sur les délais d’expiration.
 
 ### Comptes de démonstration
 
@@ -141,6 +149,12 @@ saxia/
 
 Lancer `php database/verify.php` pour vérifier la connexion PDO et les principales données de démonstration.
 
+## Écrans et parcours
+
+Chaque écran a sa route FlightPHP, sans prototype monopage : `/` (accueil), `/catalog` et `/catalog/{id}`, `/customers` et `/customers/{id}`, `/products`, `/orders` et `/orders/{id}`, `/cart`, `/profile` et `/dashboard`. Les routes de gestion et de commande vérifient le rôle côté serveur.
+
+Pour une cliente, le parcours est : choisir un sac → ajouter au panier → valider la commande → effectuer une simulation de paiement → suivre la commande. Le stock est réservé lors de la validation, pas lors de l’ajout au panier.
+
 ## Modèle de données
 
 Entités : `User` (compte), `Customer` (cliente), `Category` (type de sac), `Product` (sac), `Order` (commande), `OrderLine` (ligne de commande).
@@ -152,6 +166,7 @@ Relations principales :
 - une commande contient plusieurs lignes
 - chaque ligne concerne un sac
 - un sac appartient à un type de sac
+- les photos facultatives sont stockées dans `public/uploads/products/` avec un nom aléatoire; seule leur adresse relative est conservée en base. Les fichiers acceptés sont JPEG, PNG ou WebP, dans la limite de 5 Mo.
 
 Le schéma complet (attributs, types, clés, contraintes) est dans `docs/` et dans `database/schema.sql`.
 
@@ -174,11 +189,15 @@ Le schéma complet (attributs, types, clés, contraintes) est dans `docs/` et da
 
 ## Choix de conception et points ouverts
 
-- **Paiement :** il se fait hors de l'application (Mvola, Orange Money, Airtel Money, espèces). La vendeuse enregistre seulement le statut de paiement.
+- **Paiement :** aucune API Mobile Money n’est intégrée. Le bouton de paiement est une simulation pédagogique, sans contact opérateur ni transfert d’argent. En production, seule une confirmation fiable du paiement permettra à la vendeuse de passer la commande en préparation; cette règle est vérifiée côté serveur.
+- **Stock réservé :** le stock est réservé à la validation de la commande. L’annulation d’une commande non livrée restitue les quantités. Une commande non payée peut donc rester en attente jusqu’à son annulation; l’expiration automatique n’est pas incluse.
+- **Photos :** type MIME réel vérifié avec `fileinfo` et `getimagesize()`, taille contrôlée côté serveur, nom cryptographiquement aléatoire et chemin relatif enregistré en base. Le navigateur ne décide ni du type ni du nom du fichier.
+- **Suppression :** les clientes, produits et catégories sont désactivés/logiquement supprimés afin de préserver l’intégrité des commandes et leurs lignes.
 - **Données de démonstration :** `seed.sql` contient des sacs fictifs, pas les vrais modèles de la boutique.
 - **Hébergement :** non choisi pour l'instant, l'application tourne en local.
-- **Droits des rôles :** à tester sur chaque route.
-- **Commande par une cliente :** à décider si elle est validée directement ou si c'est une demande que la vendeuse confirme.
+- **Droits des rôles :** les contrôles sont côté serveur; le test complet de chaque rôle et de l’isolation cliente reste à effectuer.
+- **Mot de passe oublié :** le parcours est implémenté, mais l’envoi e-mail exige une configuration SMTP qui n’est pas fournie dans le dépôt.
+- **Interface :** les maquettes, personas et parcours sont documentés; les tests avec deux personnes réelles et les contrôles visuels sur appareils restent à réaliser. Aucun résultat de test utilisateur n’est inventé.
 
 ## Règles de travail
 

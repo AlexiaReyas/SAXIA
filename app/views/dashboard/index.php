@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="fr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tableau de bord - Saxia</title></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tableau de bord - Saxia</title><link rel="stylesheet" href="/css/saxia.css"></head>
 <body>
-    <nav><a href="/">Accueil</a> | <a href="/customers">Clientes</a> | <a href="/categories">Catégories</a> | <a href="/products">Sacs</a> | <a href="/orders">Commandes</a></nav>
+<?php require APP_VIEW_PATH . '/partials/header.php'; ?>
     <h1>Tableau de bord</h1>
     <section aria-label="Indicateurs">
         <article><h2>Clientes</h2><p><?= $stats['customers'] ?></p></article>
@@ -25,5 +25,6 @@
         <line x1="20" y1="210" x2="580" y2="210" stroke="#5F5961"></line>
     </svg>
     <p>Les montants sont calculés depuis les commandes non annulées. Les paiements enregistrés sont affichés séparément.</p>
+<?php require APP_VIEW_PATH . '/partials/footer.php'; ?>
 </body>
 </html>

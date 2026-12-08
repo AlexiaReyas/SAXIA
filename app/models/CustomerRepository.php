@@ -68,6 +68,45 @@ final class CustomerRepository
         return $customer === false ? null : $customer;
     }
 
+    public function findWithOrders(int $id): ?array
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.address,
+                    c.is_active, c.created_at, c.updated_at, c.deleted_at,
+                    o.id AS order_id, o.status AS order_status,
+                    o.payment_status AS order_payment_status,
+                    o.total_ariary AS order_total_ariary, o.created_at AS order_created_at
+             FROM customers c
+             LEFT JOIN orders o ON o.customer_id = c.id AND o.deleted_at IS NULL
+             WHERE c.id = :id AND c.deleted_at IS NULL
+             ORDER BY o.created_at DESC, o.id DESC'
+        );
+        $statement->execute(['id' => $id]);
+        $rows = $statement->fetchAll();
+        if ($rows === []) {
+            return null;
+        }
+
+        $customer = array_intersect_key($rows[0], array_flip([
+            'id', 'first_name', 'last_name', 'email', 'phone', 'address',
+            'is_active', 'created_at', 'updated_at', 'deleted_at',
+        ]));
+        $orders = [];
+        foreach ($rows as $row) {
+            if ($row['order_id'] !== null) {
+                $orders[] = [
+                    'id' => (int) $row['order_id'],
+                    'status' => $row['order_status'],
+                    'payment_status' => $row['order_payment_status'],
+                    'total_ariary' => (int) $row['order_total_ariary'],
+                    'created_at' => $row['order_created_at'],
+                ];
+            }
+        }
+
+        return ['customer' => $customer, 'orders' => $orders];
+    }
+
     public function create(array $data): int
     {
         $statement = $this->pdo->prepare(

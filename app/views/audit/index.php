@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="fr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Journal d’audit - Saxia</title></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Journal d’audit - Saxia</title><link rel="stylesheet" href="/css/saxia.css"></head>
 <body>
-    <nav><a href="/dashboard">Tableau de bord</a> | <a href="/">Accueil</a></nav>
+<?php require APP_VIEW_PATH . '/partials/header.php'; ?>
     <h1>Journal d’audit</h1>
     <p><?= (int) $total ?> événements</p>
-    <?php if (!$entries): ?><p>Aucun événement enregistré.</p><?php else: ?>
+    <?php if (!$entries): ?><p class="empty">Aucun événement enregistré.</p><?php else: ?>
         <table>
             <thead><tr><th>Date</th><th>Acteur</th><th>Rôle</th><th>Action</th><th>Entité</th><th>Détails</th></tr></thead>
             <tbody>
@@ -27,5 +27,6 @@
             <?php if ($number === $page): ?><strong><?= $number ?></strong><?php else: ?><a href="/admin/audit?page=<?= $number ?>"><?= $number ?></a><?php endif; ?>
         <?php endfor; ?>
     </nav><?php endif; ?>
+<?php require APP_VIEW_PATH . '/partials/footer.php'; ?>
 </body>
 </html>

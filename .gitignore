@@ -1,2 +1,4 @@
 vendor/
 database/saxia.sqlite
+public/uploads/products/*
+!public/uploads/products/.gitkeep

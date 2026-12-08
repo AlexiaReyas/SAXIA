@@ -19,6 +19,10 @@ try {
     $pdo = new PDO('sqlite:' . $databaseFile);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $pdo->exec(file_get_contents($schemaFile));
+    $productColumns = $pdo->query('PRAGMA table_info(products)')->fetchAll(PDO::FETCH_COLUMN, 1);
+    if (!in_array('image_path', $productColumns, true)) {
+        $pdo->exec('ALTER TABLE products ADD COLUMN image_path TEXT');
+    }
     if ($isNewDatabase) {
         $pdo->exec(file_get_contents($seedFile));
     }

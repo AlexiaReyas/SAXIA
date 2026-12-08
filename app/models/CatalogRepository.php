@@ -102,7 +102,7 @@ final class CatalogRepository
     public function publicProducts(string $search, ?int $categoryId, int $limit, int $offset): array
     {
         $statement = $this->pdo->prepare(
-            'SELECT p.id, p.name, p.description, p.price_ariary, p.stock, c.name AS category_name
+            'SELECT p.id, p.name, p.description, p.image_path, p.price_ariary, p.stock, c.name AS category_name
              FROM products p JOIN categories c ON c.id = p.category_id
              WHERE p.is_active = 1 AND p.deleted_at IS NULL AND p.stock > 0
                AND c.is_active = 1 AND c.deleted_at IS NULL
@@ -139,7 +139,7 @@ final class CatalogRepository
     public function publicProduct(int $id): ?array
     {
         $statement = $this->pdo->prepare(
-            'SELECT p.id, p.name, p.description, p.price_ariary, p.stock, c.name AS category_name
+            'SELECT p.id, p.name, p.description, p.image_path, p.price_ariary, p.stock, c.name AS category_name
              FROM products p JOIN categories c ON c.id = p.category_id
              WHERE p.id = :id AND p.is_active = 1 AND p.deleted_at IS NULL AND p.stock > 0
                AND c.is_active = 1 AND c.deleted_at IS NULL'
@@ -202,15 +202,16 @@ final class CatalogRepository
     {
         if ($id === null) {
             $statement = $this->pdo->prepare(
-                'INSERT INTO products (category_id, name, description, price_ariary, stock)
-                 VALUES (:category_id, :name, :description, :price_ariary, :stock)'
+                'INSERT INTO products (category_id, name, description, image_path, price_ariary, stock)
+                 VALUES (:category_id, :name, :description, :image_path, :price_ariary, :stock)'
             );
             $statement->execute($data);
             return (int) $this->pdo->lastInsertId();
         }
         $statement = $this->pdo->prepare(
             'UPDATE products SET category_id = :category_id, name = :name, description = :description,
-                 price_ariary = :price_ariary, stock = :stock, updated_at = CURRENT_TIMESTAMP
+                 image_path = COALESCE(:image_path, image_path), price_ariary = :price_ariary,
+                 stock = :stock, updated_at = CURRENT_TIMESTAMP
              WHERE id = :id AND deleted_at IS NULL'
         );
         $statement->execute($data + ['id' => $id]);

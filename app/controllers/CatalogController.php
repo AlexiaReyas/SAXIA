@@ -7,6 +7,14 @@ require_once dirname(__DIR__) . '/models/AuditLogger.php';
 
 final class CatalogController
 {
+    private const MAX_PRODUCT_IMAGE_BYTES = 5242880;
+
+    public static function home(): void
+    {
+        $products = (new CatalogRepository())->publicProducts('', null, 3, 0);
+        Flight::render('home', ['products' => $products]);
+    }
+
     public static function publicIndex(): void
     {
         $repository = new CatalogRepository();
@@ -206,10 +214,35 @@ final class CatalogController
         $data['category_id'] = (int) $data['category_id'];
         $data['price_ariary'] = (int) $data['price_ariary'];
         $data['stock'] = (int) $data['stock'];
-        $saved = $repository->saveProduct($id === '' ? null : (int) $id, $data);
+        $oldProduct = $id === '' ? null : $repository->product((int) $id);
+        try {
+            $data['image_path'] = self::storeProductImage($_FILES['image'] ?? null);
+        } catch (DomainException $exception) {
+            Flight::render('catalog/product-form', [
+                'product' => $oldProduct,
+                'categories' => $repository->activeCategories(),
+                'errors' => ['image' => $exception->getMessage()],
+                'old' => $data,
+            ]);
+            return;
+        }
+        try {
+            $saved = $repository->saveProduct($id === '' ? null : (int) $id, $data);
+        } catch (Throwable $exception) {
+            if ($data['image_path'] !== null) {
+                self::removeProductImage($data['image_path']);
+            }
+            throw $exception;
+        }
         if ($id !== '' && $saved === 0) {
+            if ($data['image_path'] !== null) {
+                self::removeProductImage($data['image_path']);
+            }
             Flight::notFound();
             return;
+        }
+        if ($oldProduct !== null && $oldProduct['image_path'] !== null && $data['image_path'] !== null) {
+            self::removeProductImage($oldProduct['image_path']);
         }
         AuditLogger::record(
             $id === '' ? 'product.created' : 'product.updated',
@@ -218,6 +251,66 @@ final class CatalogController
         );
         $_SESSION['flash'] = 'Sac enregistré.';
         Flight::redirect('/products');
+    }
+
+    private static function storeProductImage(mixed $upload): ?string
+    {
+        if ($upload !== null && !is_array($upload)) {
+            throw new DomainException('La photo reçue est invalide.');
+        }
+        if ($upload === null || ($upload['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+            return null;
+        }
+        $uploadError = $upload['error'] ?? UPLOAD_ERR_NO_FILE;
+        if (in_array($uploadError, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
+            throw new DomainException('La photo dépasse la taille maximale autorisée de 5 Mo.');
+        }
+        if ($uploadError !== UPLOAD_ERR_OK) {
+            throw new DomainException('Le téléversement de la photo a échoué.');
+        }
+
+        $temporaryPath = (string) ($upload['tmp_name'] ?? '');
+        if ($temporaryPath === '' || !is_uploaded_file($temporaryPath)) {
+            throw new DomainException('La photo reçue est invalide.');
+        }
+        $size = filesize($temporaryPath);
+        if ($size === false || $size < 1 || $size > self::MAX_PRODUCT_IMAGE_BYTES) {
+            throw new DomainException('La photo doit peser au maximum 5 Mo.');
+        }
+
+        $extensions = [
+            'image/jpeg' => 'jpg',
+            'image/png' => 'png',
+            'image/webp' => 'webp',
+        ];
+        $fileInfo = new finfo(FILEINFO_MIME_TYPE);
+        $mimeType = $fileInfo->file($temporaryPath);
+        $imageInfo = getimagesize($temporaryPath);
+        if (!is_string($mimeType) || !isset($extensions[$mimeType]) ||
+            $imageInfo === false || ($imageInfo['mime'] ?? null) !== $mimeType) {
+            throw new DomainException('Choisissez une véritable image JPEG, PNG ou WebP.');
+        }
+
+        $directory = dirname(__DIR__, 2) . '/public/uploads/products';
+        if (!is_dir($directory) && !mkdir($directory, 0750, true) && !is_dir($directory)) {
+            throw new RuntimeException('Impossible de créer le dossier des photos produit.');
+        }
+        $filename = bin2hex(random_bytes(16)) . '.' . $extensions[$mimeType];
+        if (!move_uploaded_file($temporaryPath, $directory . '/' . $filename)) {
+            throw new RuntimeException('Impossible d’enregistrer la photo produit.');
+        }
+        return 'uploads/products/' . $filename;
+    }
+
+    private static function removeProductImage(string $imagePath): void
+    {
+        if (!preg_match('/\Auploads\/products\/[a-f0-9]{32}\.(?:jpg|png|webp)\z/', $imagePath)) {
+            return;
+        }
+        $path = dirname(__DIR__, 2) . '/public/' . $imagePath;
+        if (is_file($path) && !unlink($path)) {
+            error_log('Impossible de supprimer une ancienne photo produit : ' . $path);
+        }
     }
 
     public static function deleteProduct(string $id): void

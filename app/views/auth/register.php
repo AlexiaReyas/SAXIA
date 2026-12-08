@@ -4,8 +4,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Inscription - Saxia</title>
-</head>
+<link rel="stylesheet" href="/css/saxia.css"></head>
 <body>
+<?php require APP_VIEW_PATH . '/partials/header.php'; ?>
     <h1>Inscription</h1>
     <form method="post" action="/register">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
@@ -32,5 +33,6 @@
         <button type="submit">Créer mon compte</button>
     </form>
     <a href="/login">J’ai déjà un compte</a>
+<?php require APP_VIEW_PATH . '/partials/footer.php'; ?>
 </body>
 </html>

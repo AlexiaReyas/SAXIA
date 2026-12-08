@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="fr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Catégories - Saxia</title></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Catégories - Saxia</title><link rel="stylesheet" href="/css/saxia.css"></head>
 <body>
-    <nav><a href="/">Accueil</a> | <a href="/products">Sacs</a> | <a href="/dashboard">Tableau de bord</a></nav>
+<?php require APP_VIEW_PATH . '/partials/header.php'; ?>
     <?php if (!empty($_SESSION['flash'])): ?><p role="status"><?= htmlspecialchars($_SESSION['flash']) ?></p><?php unset($_SESSION['flash']); endif; ?>
     <h1>Catégories de sacs</h1>
     <form method="get" action="/categories">
@@ -10,7 +10,7 @@
         <button type="submit">Rechercher</button>
     </form>
     <p><a href="/categories/create">Ajouter une catégorie</a></p>
-    <?php if (!$categories): ?><p>Aucune catégorie trouvée.</p><?php else: ?>
+    <?php if (!$categories): ?><p class="empty">Aucune catégorie trouvée.</p><?php else: ?>
         <table>
             <thead><tr><th>Catégorie</th><th>Description</th><th>Sacs actifs</th><th>Actions</th></tr></thead>
             <tbody>
@@ -36,5 +36,6 @@
             <?php if ($number === $page): ?><strong><?= $number ?></strong><?php else: ?><a href="/categories?q=<?= urlencode($search) ?>&page=<?= $number ?>"><?= $number ?></a><?php endif; ?>
         <?php endfor; ?>
     </nav><?php endif; ?>
+<?php require APP_VIEW_PATH . '/partials/footer.php'; ?>
 </body>
 </html>

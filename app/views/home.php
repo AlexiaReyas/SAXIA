@@ -63,7 +63,10 @@
         <a href="/catalog">Tout le catalogue</a>
     </div>
     <?php if (!$products): ?>
-        <p class="empty">Aucun sac n’est disponible pour le moment.</p>
+        <div class="empty">
+            <p>Aucun sac n’est disponible pour le moment.</p>
+            <a class="button button-secondary" href="/catalog">Parcourir le catalogue</a>
+        </div>
     <?php else: ?>
         <div class="product-grid">
             <?php foreach ($products as $product): ?>

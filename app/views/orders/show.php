@@ -3,11 +3,21 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Commande #<?= (int) $order['id'] ?> - Saxia</title><link rel="stylesheet" href="/css/saxia.css"></head>
 <body>
 <?php require APP_VIEW_PATH . '/partials/header.php'; ?>
+    <?php
+    $isCustomer = ($_SESSION['role'] ?? '') === 'cliente';
+    $breadcrumbs = [
+        ['label' => 'Accueil', 'href' => '/'],
+        ['label' => $isCustomer ? 'Mes commandes' : 'Commandes', 'href' => '/orders'],
+        ['label' => 'Commande #' . (int) $order['id']],
+    ];
+    require APP_VIEW_PATH . '/partials/breadcrumb.php';
+    ?>
     <?php if (!empty($_SESSION['flash'])): ?><p role="status"><?= htmlspecialchars($_SESSION['flash']) ?></p><?php unset($_SESSION['flash']); endif; ?>
     <h1>Commande #<?= (int) $order['id'] ?></h1>
     <p>Cliente : <?= htmlspecialchars($order['first_name'] . ' ' . $order['last_name']) ?></p>
     <p>Date : <?= htmlspecialchars($order['created_at']) ?></p>
     <p>Total : <?= number_format((int) $order['total_ariary'], 0, ',', ' ') ?> Ar</p>
+    <div class="table-wrap">
     <table>
         <thead><tr><th>Sac</th><th>Quantité</th><th>Prix unitaire</th><th>Sous-total</th></tr></thead>
         <tbody>
@@ -21,6 +31,7 @@
         <?php endforeach; ?>
         </tbody>
     </table>
+    </div>
     <p>Statut : <?= htmlspecialchars(ucfirst(str_replace('_', ' ', $order['status']))) ?></p>
     <p>Paiement : <?= htmlspecialchars(ucfirst(str_replace('_', ' ', $order['payment_status']))) ?></p>
     <?php if ($order['payment_status'] !== 'paye'): ?>

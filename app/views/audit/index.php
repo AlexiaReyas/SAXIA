@@ -5,7 +5,12 @@
 <?php require APP_VIEW_PATH . '/partials/header.php'; ?>
     <h1>Journal d’audit</h1>
     <p><?= (int) $total ?> événements</p>
-    <?php if (!$entries): ?><p class="empty">Aucun événement enregistré.</p><?php else: ?>
+    <?php if (!$entries): ?>
+        <div class="empty">
+            <p>Aucun événement d’audit n’est enregistré pour le moment.</p>
+            <a class="button button-secondary" href="/dashboard">Retour au tableau de bord</a>
+        </div>
+    <?php else: ?>
         <table>
             <thead><tr><th>Date</th><th>Acteur</th><th>Rôle</th><th>Action</th><th>Entité</th><th>Détails</th></tr></thead>
             <tbody>

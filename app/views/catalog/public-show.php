@@ -3,6 +3,14 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title><?= htmlspecialchars($product['name']) ?> - Saxia</title><link rel="stylesheet" href="/css/saxia.css"></head>
 <body>
 <?php require APP_VIEW_PATH . '/partials/header.php'; ?>
+    <?php
+    $breadcrumbs = [
+        ['label' => 'Accueil', 'href' => '/'],
+        ['label' => 'Catalogue', 'href' => '/catalog'],
+        ['label' => $product['name']],
+    ];
+    require APP_VIEW_PATH . '/partials/breadcrumb.php';
+    ?>
     <article class="product-detail">
         <?php if (!empty($product['image_path'])): ?>
             <img class="product-image" src="/<?= htmlspecialchars($product['image_path'], ENT_QUOTES, 'UTF-8') ?>" alt="<?= htmlspecialchars($product['name'], ENT_QUOTES, 'UTF-8') ?>">

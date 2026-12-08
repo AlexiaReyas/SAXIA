@@ -10,7 +10,13 @@
         <button type="submit">Rechercher</button>
     </form>
     <p><a href="/categories/create">Ajouter une catégorie</a></p>
-    <?php if (!$categories): ?><p class="empty">Aucune catégorie trouvée.</p><?php else: ?>
+    <?php if (!$categories): ?>
+        <div class="empty">
+            <p><?= $search !== '' ? 'Aucune catégorie ne correspond à cette recherche.' : 'Aucune catégorie n’est enregistrée pour le moment.' ?></p>
+            <?php if ($search !== ''): ?><a class="button button-secondary" href="/categories">Effacer la recherche</a><?php endif; ?>
+            <a class="button" href="/categories/create">Ajouter une catégorie</a>
+        </div>
+    <?php else: ?>
         <table>
             <thead><tr><th>Catégorie</th><th>Description</th><th>Sacs actifs</th><th>Actions</th></tr></thead>
             <tbody>

@@ -72,7 +72,7 @@ final class CatalogController
             Flight::notFound();
             return;
         }
-        Flight::render('catalog/category-form', ['category' => $category, 'error' => null]);
+        Flight::render('catalog/category-form', ['category' => $category, 'errors' => [], 'old' => $category ?? []]);
     }
 
     public static function saveCategory(string $id = ''): void
@@ -83,10 +83,12 @@ final class CatalogController
         }
         $name = trim((string) ($_POST['name'] ?? ''));
         $description = trim((string) ($_POST['description'] ?? ''));
+        $old = ['name' => $name, 'description' => $description];
         if ($name === '' || strlen($name) > 100) {
             Flight::render('catalog/category-form', [
                 'category' => $id === '' ? null : (new CatalogRepository())->category((int) $id),
-                'error' => 'Le nom est obligatoire et limité à 100 caractères.',
+                'errors' => ['name' => 'Le nom est obligatoire et limité à 100 caractères.'],
+                'old' => $old,
             ]);
             return;
         }
@@ -96,7 +98,8 @@ final class CatalogController
             if (str_contains($exception->getMessage(), 'UNIQUE')) {
                 Flight::render('catalog/category-form', [
                     'category' => $id === '' ? null : (new CatalogRepository())->category((int) $id),
-                    'error' => 'Une catégorie porte déjà ce nom.',
+                    'errors' => ['name' => 'Une catégorie porte déjà ce nom.'],
+                    'old' => $old,
                 ]);
                 return;
             }

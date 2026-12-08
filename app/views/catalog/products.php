@@ -45,7 +45,13 @@
         <button type="submit">Filtrer</button>
     </form>
     <p><a href="/products/create">Ajouter un sac</a></p>
-    <?php if (!$products): ?><p class="empty">Aucun sac trouvé.</p><?php else: ?>
+    <?php if (!$products): ?>
+        <div class="empty">
+            <p><?= $search !== '' || $categoryId !== null || $stockFilter !== '' ? 'Aucun sac ne correspond aux filtres choisis.' : 'Aucun sac n’est enregistré pour le moment.' ?></p>
+            <?php if ($search !== '' || $categoryId !== null || $stockFilter !== ''): ?><a class="button button-secondary" href="/products">Effacer les filtres</a><?php endif; ?>
+            <a class="button" href="/products/create">Ajouter un sac</a>
+        </div>
+    <?php else: ?>
         <div class="table-wrap">
         <table>
             <thead><tr>

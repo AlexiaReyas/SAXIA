@@ -7,21 +7,29 @@
 <link rel="stylesheet" href="/css/saxia.css"></head>
 <body>
 <?php require APP_VIEW_PATH . '/partials/header.php'; ?>
+    <?php
+    $breadcrumbs = [
+        ['label' => 'Accueil', 'href' => '/'],
+        ['label' => 'Clientes', 'href' => '/customers'],
+        ['label' => $customer ? 'Modifier une cliente' : 'Ajouter une cliente'],
+    ];
+    require APP_VIEW_PATH . '/partials/breadcrumb.php';
+    ?>
     <h1><?= $customer ? 'Modifier une cliente' : 'Ajouter une cliente' ?></h1>
     <form method="post" action="<?= $customer ? '/customers/' . (int) $customer['id'] : '/customers' ?>">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
         <label>Prénom
-            <input type="text" name="first_name" value="<?= htmlspecialchars($old['first_name'] ?? '') ?>" required maxlength="100">
+            <input id="customer-first-name" type="text" name="first_name" value="<?= htmlspecialchars($old['first_name'] ?? '') ?>" required maxlength="100" <?= aria_error_attributes($errors['first_name'] ?? null, 'customer-first-name-error') ?>>
         </label>
-        <?php if (!empty($errors['first_name'])): ?><p role="alert"><?= htmlspecialchars($errors['first_name']) ?></p><?php endif; ?>
+        <?php if (!empty($errors['first_name'])): ?><p class="form-error" id="customer-first-name-error" role="alert"><?= htmlspecialchars($errors['first_name']) ?></p><?php endif; ?>
         <label>Nom
-            <input type="text" name="last_name" value="<?= htmlspecialchars($old['last_name'] ?? '') ?>" required maxlength="100">
+            <input id="customer-last-name" type="text" name="last_name" value="<?= htmlspecialchars($old['last_name'] ?? '') ?>" required maxlength="100" <?= aria_error_attributes($errors['last_name'] ?? null, 'customer-last-name-error') ?>>
         </label>
-        <?php if (!empty($errors['last_name'])): ?><p role="alert"><?= htmlspecialchars($errors['last_name']) ?></p><?php endif; ?>
+        <?php if (!empty($errors['last_name'])): ?><p class="form-error" id="customer-last-name-error" role="alert"><?= htmlspecialchars($errors['last_name']) ?></p><?php endif; ?>
         <label>E-mail
-            <input type="email" name="email" value="<?= htmlspecialchars($old['email'] ?? '') ?>">
+            <input id="customer-email" type="email" name="email" value="<?= htmlspecialchars($old['email'] ?? '') ?>" <?= aria_error_attributes($errors['email'] ?? null, 'customer-email-error') ?>>
         </label>
-        <?php if (!empty($errors['email'])): ?><p role="alert"><?= htmlspecialchars($errors['email']) ?></p><?php endif; ?>
+        <?php if (!empty($errors['email'])): ?><p class="form-error" id="customer-email-error" role="alert"><?= htmlspecialchars($errors['email']) ?></p><?php endif; ?>
         <label>Téléphone
             <input type="tel" name="phone" value="<?= htmlspecialchars($old['phone'] ?? '') ?>">
         </label>

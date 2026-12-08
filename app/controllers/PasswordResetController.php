@@ -13,8 +13,9 @@ final class PasswordResetController
         Flight::render('auth/forgot-password', [
             'error' => $_SESSION['reset_error'] ?? null,
             'message' => $_SESSION['reset_message'] ?? null,
+            'oldEmail' => $_SESSION['reset_email'] ?? '',
         ]);
-        unset($_SESSION['reset_error'], $_SESSION['reset_message']);
+        unset($_SESSION['reset_error'], $_SESSION['reset_message'], $_SESSION['reset_email']);
     }
 
     public static function request(): void
@@ -22,16 +23,18 @@ final class PasswordResetController
         if (!verify_csrf()) {
             Flight::halt(419, 'Session expirée');
         }
+        $email = trim((string) ($_POST['email'] ?? ''));
         if (!Mailer::isConfigured()) {
             $_SESSION['reset_error'] = 'Le service e-mail n’est pas configuré. Contactez l’administrateur.';
+            $_SESSION['reset_email'] = $email;
             Flight::redirect('/forgot-password');
             return;
         }
 
-        $email = trim((string) ($_POST['email'] ?? ''));
         $genericMessage = 'Si cette adresse est associée à un compte actif, un lien de réinitialisation sera envoyé.';
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $_SESSION['reset_message'] = $genericMessage;
+            $_SESSION['reset_email'] = $email;
             Flight::redirect('/forgot-password');
             return;
         }
@@ -44,6 +47,7 @@ final class PasswordResetController
         $user = $lookup->fetch();
         if ($user === false) {
             $_SESSION['reset_message'] = $genericMessage;
+            $_SESSION['reset_email'] = $email;
             Flight::redirect('/forgot-password');
             return;
         }
@@ -55,6 +59,7 @@ final class PasswordResetController
         $recent->execute(['user_id' => $user['id']]);
         if ((int) $recent->fetchColumn() > 0) {
             $_SESSION['reset_message'] = $genericMessage;
+            $_SESSION['reset_email'] = $email;
             Flight::redirect('/forgot-password');
             return;
         }
@@ -76,6 +81,7 @@ final class PasswordResetController
             $delete->execute(['id' => $tokenId]);
             AuditLogger::record('password_reset_email_failed', 'user', (int) $user['id']);
             $_SESSION['reset_error'] = 'L’e-mail n’a pas pu être envoyé. Réessayez plus tard ou contactez l’administrateur.';
+            $_SESSION['reset_email'] = $email;
             Flight::redirect('/forgot-password');
             return;
         }
@@ -86,6 +92,7 @@ final class PasswordResetController
         $invalidate->execute(['user_id' => $user['id'], 'id' => $tokenId]);
         AuditLogger::record('password_reset_requested', 'user', (int) $user['id']);
         $_SESSION['reset_message'] = $genericMessage;
+        $_SESSION['reset_email'] = $email;
         Flight::redirect('/forgot-password');
     }
 

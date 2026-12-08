@@ -122,6 +122,7 @@ final class OrderController
             'products' => $repository->products(),
             'selectedCustomerId' => $selectedCustomerId,
             'errors' => [],
+            'old' => ['customer_id' => $selectedCustomerId, 'product_id' => [], 'quantity' => []],
         ]);
     }
 
@@ -141,6 +142,7 @@ final class OrderController
             'products' => (new OrderRepository())->products(),
             'cartCount' => is_array($_SESSION['cart'] ?? null) ? array_sum($_SESSION['cart']) : 0,
             'errors' => [],
+            'old' => ['product_id' => [], 'quantity' => []],
         ]);
     }
 
@@ -157,19 +159,33 @@ final class OrderController
         $quantities = $_POST['quantity'] ?? [];
         $requestedItems = [];
         $errors = [];
+        $old = [
+            'product_id' => is_array($productIds) ? array_map(
+                static fn ($value): string => is_scalar($value) ? (string) $value : '',
+                $productIds
+            ) : [],
+            'quantity' => is_array($quantities) ? array_map(
+                static fn ($value): string => is_scalar($value) ? (string) $value : '',
+                $quantities
+            ) : [],
+        ];
         if (is_array($productIds) && is_array($quantities)) {
             foreach ($productIds as $index => $rawProductId) {
                 $rawQuantity = $quantities[$index] ?? '';
-                if ($rawProductId === '' || $rawProductId === null) {
+                if (($rawProductId === '' || $rawProductId === null) && ($rawQuantity === '' || $rawQuantity === null)) {
                     continue;
                 }
                 $productId = filter_var($rawProductId, FILTER_VALIDATE_INT);
                 $quantity = filter_var($rawQuantity, FILTER_VALIDATE_INT);
-                if (!$productId || !$quantity || $quantity < 1) {
-                    $errors['general'] = 'Choisissez un sac et une quantité valide pour chaque ligne.';
-                    break;
+                if (!$productId) {
+                    $errors['product_id'][$index] = 'Choisissez un sac valide.';
                 }
-                $requestedItems[$productId] = ($requestedItems[$productId] ?? 0) + $quantity;
+                if (!$quantity || $quantity < 1) {
+                    $errors['quantity'][$index] = 'Saisissez une quantité entière supérieure à zéro.';
+                }
+                if ($productId && $quantity && $quantity >= 1) {
+                    $requestedItems[$productId] = ($requestedItems[$productId] ?? 0) + $quantity;
+                }
             }
         } else {
             $errors['general'] = 'La liste des articles est invalide.';
@@ -180,7 +196,9 @@ final class OrderController
         if (!is_array($cart)) {
             $cart = [];
         }
-        if (!$requestedItems || count($requestedItems) > 20) {
+        if (!$requestedItems && !$errors) {
+            $errors['general'] = 'Sélectionnez au moins un sac.';
+        } elseif (count($requestedItems) > 20) {
             $errors['general'] = 'Sélectionnez au moins un sac (maximum 20 références).';
         } elseif (count(array_unique(array_merge(
             array_map('strval', array_keys($cart)),
@@ -206,6 +224,7 @@ final class OrderController
                 'products' => $repository->products(),
                 'cartCount' => is_array($existingCart) ? array_sum($existingCart) : 0,
                 'errors' => $errors,
+                'old' => $old,
             ]);
             return;
         }
@@ -242,7 +261,14 @@ final class OrderController
             return;
         }
 
-        Flight::render('orders/cart', ['items' => $items]);
+        $cartErrors = is_array($_SESSION['cart_errors'] ?? null) ? $_SESSION['cart_errors'] : [];
+        $oldQuantities = is_array($_SESSION['cart_old_quantities'] ?? null) ? $_SESSION['cart_old_quantities'] : [];
+        unset($_SESSION['cart_errors'], $_SESSION['cart_old_quantities']);
+        Flight::render('orders/cart', [
+            'items' => $items,
+            'cartErrors' => $cartErrors,
+            'oldQuantities' => $oldQuantities,
+        ]);
     }
 
     public static function addToCart(): void
@@ -311,10 +337,18 @@ final class OrderController
             Flight::halt(400, 'Action de panier invalide.');
         }
 
-        $quantity = filter_var($_POST['quantity'] ?? null, FILTER_VALIDATE_INT);
+        $rawQuantity = $_POST['quantity'] ?? null;
+        $quantity = filter_var($rawQuantity, FILTER_VALIDATE_INT);
         $product = (new OrderRepository())->findProduct((int) $productId);
-        if (!$quantity || $quantity < 1 || $product === null || $quantity > (int) $product['stock']) {
-            $_SESSION['flash_error'] = 'Choisissez une quantité valide dans la limite du stock.';
+        if ($product === null) {
+            $_SESSION['flash_error'] = 'Cet article n’est plus disponible.';
+            Flight::redirect('/cart');
+            return;
+        }
+        if (!$quantity || $quantity < 1 || $quantity > (int) $product['stock']) {
+            $key = (string) $productId;
+            $_SESSION['cart_errors'][$key] = 'Saisissez une quantité valide dans la limite du stock.';
+            $_SESSION['cart_old_quantities'][$key] = is_scalar($rawQuantity) ? (string) $rawQuantity : '';
             Flight::redirect('/cart');
             return;
         }
@@ -373,7 +407,18 @@ final class OrderController
             Flight::render('orders/form', [
                 'customers' => (new OrderRepository())->customers(),
                 'products' => (new OrderRepository())->products(),
-                'errors' => ['general' => 'Sélectionnez une cliente.'],
+                'errors' => ['customer_id' => 'Sélectionnez une cliente.'],
+                'old' => [
+                    'customer_id' => is_scalar($_POST['customer_id'] ?? null) ? (string) $_POST['customer_id'] : '',
+                    'product_id' => is_array($_POST['product_id'] ?? null) ? array_map(
+                        static fn ($value): string => is_scalar($value) ? (string) $value : '',
+                        $_POST['product_id']
+                    ) : [],
+                    'quantity' => is_array($_POST['quantity'] ?? null) ? array_map(
+                        static fn ($value): string => is_scalar($value) ? (string) $value : '',
+                        $_POST['quantity']
+                    ) : [],
+                ],
             ]);
             return;
         }
@@ -385,27 +430,56 @@ final class OrderController
         $productIds = $_POST['product_id'] ?? [];
         $quantities = $_POST['quantity'] ?? [];
         $items = [];
+        $old = [
+            'customer_id' => $_POST['customer_id'] ?? $customerId,
+            'product_id' => is_array($productIds) ? array_map(
+                static fn ($value): string => is_scalar($value) ? (string) $value : '',
+                $productIds
+            ) : [],
+            'quantity' => is_array($quantities) ? array_map(
+                static fn ($value): string => is_scalar($value) ? (string) $value : '',
+                $quantities
+            ) : [],
+        ];
+        $errors = [];
         if (is_array($productIds) && is_array($quantities)) {
             foreach ($productIds as $index => $productId) {
-                $quantity = filter_var($quantities[$index] ?? null, FILTER_VALIDATE_INT);
-                $productId = filter_var($productId, FILTER_VALIDATE_INT);
+                $rawProductId = $productId;
+                $rawQuantity = $quantities[$index] ?? null;
+                $quantity = filter_var($rawQuantity, FILTER_VALIDATE_INT);
+                $productId = filter_var($rawProductId, FILTER_VALIDATE_INT);
                 if ($productId && $quantity && $quantity > 0) {
                     $items[] = ['product_id' => $productId, 'quantity' => $quantity];
+                } elseif ($rawProductId !== '' || $rawQuantity !== '') {
+                    if (!$productId) {
+                        $errors['product_id'][$index] = 'Choisissez un sac valide.';
+                    }
+                    if (!$quantity || $quantity < 1) {
+                        $errors['quantity'][$index] = 'Saisissez une quantité entière supérieure à zéro.';
+                    }
                 }
             }
+        } else {
+            $errors['general'] = 'La liste des articles est invalide.';
         }
-        if (!$items || count($items) > 20) {
-            $errors = ['general' => 'Sélectionnez au moins un produit avec une quantité valide (maximum 20 lignes).'];
+        if (!$items && !$errors) {
+            $errors['general'] = 'Sélectionnez au moins un produit avec une quantité valide.';
+        } elseif (count($items) > 20) {
+            $errors['general'] = 'Une commande ne peut pas dépasser 20 lignes.';
+        }
+        if ($errors) {
             if (($_SESSION['role'] ?? '') === 'cliente') {
                 Flight::render('orders/customer-form', [
                     'products' => (new OrderRepository())->products(),
                     'errors' => $errors,
+                    'old' => $old,
                 ]);
             } else {
                 Flight::render('orders/form', [
                     'customers' => (new OrderRepository())->customers(),
                     'products' => (new OrderRepository())->products(),
                     'errors' => $errors,
+                    'old' => $old,
                 ]);
             }
             return;
@@ -418,12 +492,14 @@ final class OrderController
                 Flight::render('orders/customer-form', [
                     'products' => (new OrderRepository())->products(),
                     'errors' => $errors,
+                    'old' => $old,
                 ]);
             } else {
                 Flight::render('orders/form', [
                     'customers' => (new OrderRepository())->customers(),
                     'products' => (new OrderRepository())->products(),
                     'errors' => $errors,
+                    'old' => $old,
                 ]);
             }
             return;

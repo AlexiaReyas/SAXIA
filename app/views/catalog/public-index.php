@@ -17,7 +17,13 @@
         </label>
         <button type="submit">Rechercher</button>
     </form>
-    <?php if (!$products): ?><p class="empty">Aucun sac disponible pour le moment.</p><?php else: ?>
+    <?php if (!$products): ?>
+        <div class="empty">
+            <p><?= $search !== '' || $categoryId !== null ? 'Aucun sac ne correspond à votre recherche.' : 'Aucun sac n’est disponible pour le moment.' ?></p>
+            <?php if ($search !== '' || $categoryId !== null): ?><a class="button button-secondary" href="/catalog">Effacer les filtres</a><?php endif; ?>
+            <a class="button" href="/">Retour à l’accueil</a>
+        </div>
+    <?php else: ?>
         <div class="product-grid">
             <?php foreach ($products as $product): ?>
                 <article class="product-card">

@@ -39,6 +39,15 @@ function is_valid_iso_date(string $value): bool
         ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0));
 }
 
+function aria_error_attributes(mixed $error, string $errorId): string
+{
+    if (!is_string($error) || $error === '') {
+        return '';
+    }
+
+    return 'aria-describedby="' . htmlspecialchars($errorId, ENT_QUOTES, 'UTF-8') . '" aria-invalid="true"';
+}
+
 function require_role(array $roles): void
 {
     $role = $_SESSION['role'] ?? null;

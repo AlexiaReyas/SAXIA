@@ -110,8 +110,11 @@ final class AuthController
 
     public static function loginForm(): void
     {
-        Flight::render('auth/login', ['error' => $_SESSION['auth_error'] ?? null]);
-        unset($_SESSION['auth_error']);
+        Flight::render('auth/login', [
+            'error' => $_SESSION['auth_error'] ?? null,
+            'oldEmail' => $_SESSION['auth_email'] ?? '',
+        ]);
+        unset($_SESSION['auth_error'], $_SESSION['auth_email']);
     }
 
     public static function login(): void
@@ -132,6 +135,7 @@ final class AuthController
         if ($user === false || !password_verify($password, $user['password_hash'])) {
             AuditLogger::record('auth.login_failed', 'authentication');
             $_SESSION['auth_error'] = 'E-mail ou mot de passe incorrect.';
+            $_SESSION['auth_email'] = $email;
             Flight::redirect('/login');
             return;
         }

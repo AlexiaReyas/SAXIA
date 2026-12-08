@@ -32,7 +32,11 @@
     </form>
     <p><a href="/customers/create">Ajouter une cliente</a></p>
     <?php if (!$customers): ?>
-        <p class="empty">Aucune cliente trouvée.</p>
+        <div class="empty">
+            <p><?= $search === '' ? 'Aucune cliente n’est enregistrée pour le moment.' : 'Aucune cliente ne correspond à cette recherche.' ?></p>
+            <?php if ($search !== ''): ?><a class="button button-secondary" href="/customers">Effacer la recherche</a><?php endif; ?>
+            <a class="button" href="/customers/create">Ajouter une cliente</a>
+        </div>
     <?php else: ?>
         <div class="table-wrap">
         <table>

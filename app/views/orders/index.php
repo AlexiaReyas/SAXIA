@@ -34,32 +34,38 @@
             <label>Cliente ou numéro <input type="search" name="q" value="<?= htmlspecialchars($search) ?>"></label>
             <?php endif; ?>
             <label>Statut
-                <select name="status"><option value="">Tous</option>
+                <select id="order-filter-status" name="status" <?= aria_error_attributes($filterErrors['status'] ?? null, 'order-filter-status-error') ?>><option value="">Tous</option>
                     <?php foreach ($statuses as $item): ?><option value="<?= htmlspecialchars($item) ?>" <?= $status === $item ? 'selected' : '' ?>><?= htmlspecialchars(ucfirst(str_replace('_', ' ', $item))) ?></option><?php endforeach; ?>
                 </select>
             </label>
-            <?php if (!empty($filterErrors['status'])): ?><p role="alert"><?= htmlspecialchars($filterErrors['status']) ?></p><?php endif; ?>
-            <label>Du <input type="date" name="date_from" value="<?= htmlspecialchars($dateFrom) ?>"></label>
-            <?php if (!empty($filterErrors['date_from'])): ?><p role="alert"><?= htmlspecialchars($filterErrors['date_from']) ?></p><?php endif; ?>
-            <label>Au <input type="date" name="date_to" value="<?= htmlspecialchars($dateTo) ?>"></label>
-            <?php if (!empty($filterErrors['date_to'])): ?><p role="alert"><?= htmlspecialchars($filterErrors['date_to']) ?></p><?php endif; ?>
+            <?php if (!empty($filterErrors['status'])): ?><p class="form-error" id="order-filter-status-error" role="alert"><?= htmlspecialchars($filterErrors['status']) ?></p><?php endif; ?>
+            <label>Du <input id="order-filter-date-from" type="date" name="date_from" value="<?= htmlspecialchars($dateFrom) ?>" <?= aria_error_attributes($filterErrors['date_from'] ?? null, 'order-filter-date-from-error') ?>></label>
+            <?php if (!empty($filterErrors['date_from'])): ?><p class="form-error" id="order-filter-date-from-error" role="alert"><?= htmlspecialchars($filterErrors['date_from']) ?></p><?php endif; ?>
+            <label>Au <input id="order-filter-date-to" type="date" name="date_to" value="<?= htmlspecialchars($dateTo) ?>" <?= aria_error_attributes($filterErrors['date_to'] ?? null, 'order-filter-date-to-error') ?>></label>
+            <?php if (!empty($filterErrors['date_to'])): ?><p class="form-error" id="order-filter-date-to-error" role="alert"><?= htmlspecialchars($filterErrors['date_to']) ?></p><?php endif; ?>
             <label>Catégorie
-                <select name="category">
+                <select id="order-filter-category" name="category" <?= aria_error_attributes($filterErrors['category'] ?? null, 'order-filter-category-error') ?>>
                     <option value="">Toutes</option>
                     <?php foreach ($categories as $category): ?>
                         <option value="<?= (int) $category['id'] ?>" <?= $categoryId === (int) $category['id'] ? 'selected' : '' ?>><?= htmlspecialchars($category['name']) ?></option>
                     <?php endforeach; ?>
                 </select>
             </label>
-            <?php if (!empty($filterErrors['category'])): ?><p role="alert"><?= htmlspecialchars($filterErrors['category']) ?></p><?php endif; ?>
+            <?php if (!empty($filterErrors['category'])): ?><p class="form-error" id="order-filter-category-error" role="alert"><?= htmlspecialchars($filterErrors['category']) ?></p><?php endif; ?>
             <button type="submit">Filtrer</button>
         </form>
     <?php if (!$isCustomer): ?>
-        <p><a href="/orders/create">Créer une commande</a></p>
+        <?php if ($orders): ?><p><a href="/orders/create">Créer une commande</a></p><?php endif; ?>
     <?php else: ?>
-        <p><a href="/orders/new">Passer une commande</a></p>
+        <?php if ($orders): ?><p><a href="/orders/new">Passer une commande</a></p><?php endif; ?>
     <?php endif; ?>
-    <?php if (!$orders): ?><p class="empty">Aucune commande trouvée.</p><?php else: ?>
+    <?php if (!$orders): ?>
+        <div class="empty">
+            <p><?= $search !== '' || $status !== '' || $dateFrom !== '' || $dateTo !== '' || $categoryId !== null ? 'Aucune commande ne correspond aux filtres choisis.' : 'Aucune commande n’est enregistrée pour le moment.' ?></p>
+            <?php if ($search !== '' || $status !== '' || $dateFrom !== '' || $dateTo !== '' || $categoryId !== null): ?><a class="button button-secondary" href="/orders">Effacer les filtres</a><?php endif; ?>
+            <a class="button" href="<?= $isCustomer ? '/orders/new' : '/orders/create' ?>"><?= $isCustomer ? 'Passer une commande' : 'Créer une commande' ?></a>
+        </div>
+    <?php else: ?>
         <div class="table-wrap">
         <table>
             <thead><tr>

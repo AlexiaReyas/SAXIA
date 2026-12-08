@@ -148,3 +148,8 @@
 .profile-form .form-error { margin: 0; }
 @media (max-width: 680px) { .profile-layout { grid-template-columns: 1fr; } }
 .chart-wrap { width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+.breadcrumb { margin: 0 0 1.25rem; color: var(--saxia-muted); font-size: .9rem; }
+.breadcrumb ol { display: flex; flex-wrap: wrap; gap: .45rem; margin: 0; padding: 0; list-style: none; }
+.breadcrumb li:not(:last-child)::after { margin-left: .45rem; color: var(--saxia-mauve); content: "/"; }
+.breadcrumb a { color: var(--saxia-bordeaux); }
+.form-error { margin: .25rem 0 .75rem; color: #8c1230; font-size: .9rem; font-weight: 600; }

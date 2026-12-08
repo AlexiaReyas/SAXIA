@@ -22,20 +22,28 @@ final class ProfileController
         }
         $pdo = Database::connection();
         $user = self::loadUser();
-        $passwordQuery = $pdo->prepare('SELECT password_hash FROM users WHERE id = :id AND is_active = 1');
-        $passwordQuery->execute(['id' => $_SESSION['user_id']]);
-        $passwordHash = $passwordQuery->fetchColumn();
-        if (!is_string($passwordHash) ||
-            !password_verify((string) ($_POST['current_password'] ?? ''), $passwordHash)) {
-            $_SESSION['flash_error'] = 'Le mot de passe actuel est incorrect.';
-            Flight::redirect('/profile');
-            return;
-        }
         $firstName = trim((string) ($_POST['first_name'] ?? ''));
         $lastName = trim((string) ($_POST['last_name'] ?? ''));
         $email = trim((string) ($_POST['email'] ?? ''));
         $phone = trim((string) ($_POST['phone'] ?? ''));
         $address = trim((string) ($_POST['address'] ?? ''));
+        $passwordQuery = $pdo->prepare('SELECT password_hash FROM users WHERE id = :id AND is_active = 1');
+        $passwordQuery->execute(['id' => $_SESSION['user_id']]);
+        $passwordHash = $passwordQuery->fetchColumn();
+        if (!is_string($passwordHash) ||
+            !password_verify((string) ($_POST['current_password'] ?? ''), $passwordHash)) {
+            Flight::render('profile/index', [
+                'user' => array_merge($user, [
+                    'first_name' => $firstName,
+                    'last_name' => $lastName,
+                    'email' => $email,
+                    'phone' => $phone,
+                    'address' => $address,
+                ]),
+                'errors' => ['current_password' => 'Le mot de passe actuel est incorrect.'],
+            ]);
+            return;
+        }
         $errors = [];
         if ($firstName === '' || strlen($firstName) > 100) {
             $errors['first_name'] = 'Le prénom est obligatoire.';
@@ -64,7 +72,13 @@ final class ProfileController
         }
         if ($errors) {
             Flight::render('profile/index', [
-                'user' => array_merge($user, compact('firstName', 'lastName', 'email', 'phone', 'address')),
+                'user' => array_merge($user, [
+                    'first_name' => $firstName,
+                    'last_name' => $lastName,
+                    'email' => $email,
+                    'phone' => $phone,
+                    'address' => $address,
+                ]),
                 'errors' => $errors,
             ]);
             return;
@@ -133,13 +147,24 @@ final class ProfileController
         $statement->execute(['id' => $_SESSION['user_id']]);
         $hash = $statement->fetchColumn();
         if (!is_string($hash) || !password_verify($current, $hash)) {
-            $_SESSION['flash_error'] = 'Le mot de passe actuel est incorrect.';
-            Flight::redirect('/profile');
+            Flight::render('profile/index', [
+                'user' => self::loadUser(),
+                'errors' => ['password_current' => 'Le mot de passe actuel est incorrect.'],
+            ]);
             return;
         }
-        if (strlen($new) < 8 || $new !== $confirm) {
-            $_SESSION['flash_error'] = 'Le nouveau mot de passe doit contenir au moins 8 caractères et les deux saisies doivent correspondre.';
-            Flight::redirect('/profile');
+        $errors = [];
+        if (strlen($new) < 8) {
+            $errors['new_password'] = 'Le mot de passe doit contenir au moins 8 caractères.';
+        }
+        if ($new !== $confirm) {
+            $errors['confirm_password'] = 'Les deux mots de passe ne correspondent pas.';
+        }
+        if ($errors) {
+            Flight::render('profile/index', [
+                'user' => self::loadUser(),
+                'errors' => $errors,
+            ]);
             return;
         }
         $pdo->beginTransaction();

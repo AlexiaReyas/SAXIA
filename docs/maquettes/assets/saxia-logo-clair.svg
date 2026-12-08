@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 150" role="img" aria-labelledby="title desc">
+  <title id="title">Saxia Bag Store - version claire</title>
+  <desc id="desc">Version claire du logo Saxia pour un fond bordeaux.</desc>
+  <g fill="#FFF9FC">
+    <path d="M56 16h10v13c17 3 28 17 28 35v6h-9v-6c0-14-9-24-24-24S37 50 37 64v6h-9v-6c0-18 11-32 28-35z"/>
+    <path d="M25 67h72l10 34H15zm-9 40h90l8 25H8z"/>
+    <path d="M37 73c2 11 8 18 15 18s13-7 15-18m9 0c2 11 8 18 15 18s13-7 15-18" fill="none" stroke="#7A003C" stroke-width="3"/>
+    <path d="m18 18 3-8 3 8 8 3-8 3-3 8-3-8-8-3zm91 43 2-6 2 6 6 2-6 2-2 6-2-6-6-2z"/>
+    <text x="126" y="92" font-family="Georgia,serif" font-size="68" font-style="italic">Saxia</text>
+    <text x="131" y="123" font-family="Arial,sans-serif" font-size="16" letter-spacing="8">BAG STORE</text>
+  </g>
+</svg>

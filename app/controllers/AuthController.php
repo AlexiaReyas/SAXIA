@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/models/Database.php';
+require_once dirname(__DIR__) . '/models/AuditLogger.php';
 
 final class AuthController
 {
@@ -18,11 +19,19 @@ final class AuthController
         }
 
         $email = trim((string) ($_POST['email'] ?? ''));
+        $firstName = trim((string) ($_POST['first_name'] ?? ''));
+        $lastName = trim((string) ($_POST['last_name'] ?? ''));
         $password = (string) ($_POST['password'] ?? '');
         $errors = [];
 
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $errors['email'] = 'Adresse e-mail invalide.';
+        }
+        if ($firstName === '' || strlen($firstName) > 100) {
+            $errors['first_name'] = 'Le prénom est obligatoire.';
+        }
+        if ($lastName === '' || strlen($lastName) > 100) {
+            $errors['last_name'] = 'Le nom est obligatoire.';
         }
         if (strlen($password) < 8) {
             $errors['password'] = 'Le mot de passe doit contenir au moins 8 caractères.';
@@ -36,18 +45,64 @@ final class AuthController
         }
 
         if ($errors) {
-            Flight::render('auth/register', ['errors' => $errors, 'old' => ['email' => $email]]);
+            Flight::render('auth/register', [
+                'errors' => $errors,
+                'old' => compact('email', 'firstName', 'lastName'),
+            ]);
             return;
         }
 
-        $statement = $pdo->prepare(
-            'INSERT INTO users (email, password_hash, role) VALUES (:email, :password_hash, :role)'
-        );
-        $statement->execute([
-            'email' => $email,
-            'password_hash' => password_hash($password, PASSWORD_DEFAULT),
-            'role' => 'cliente',
-        ]);
+        $pdo->beginTransaction();
+        try {
+            $customerLookup = $pdo->prepare(
+                'SELECT id FROM customers WHERE email = :email AND deleted_at IS NULL AND is_active = 1'
+            );
+            $customerLookup->execute(['email' => $email]);
+            $customerId = $customerLookup->fetchColumn();
+            if ($customerId === false) {
+                $createCustomer = $pdo->prepare(
+                    'INSERT INTO customers (first_name, last_name, email) VALUES (:first_name, :last_name, :email)'
+                );
+                $createCustomer->execute([
+                    'first_name' => $firstName,
+                    'last_name' => $lastName,
+                    'email' => $email,
+                ]);
+                $customerId = (int) $pdo->lastInsertId();
+            } else {
+                $linkedAccount = $pdo->prepare(
+                    'SELECT COUNT(*) FROM users WHERE customer_id = :customer_id AND deleted_at IS NULL'
+                );
+                $linkedAccount->execute(['customer_id' => $customerId]);
+                if ((int) $linkedAccount->fetchColumn() > 0) {
+                    $pdo->rollBack();
+                    Flight::render('auth/register', [
+                        'errors' => ['email' => 'Cette adresse est déjà liée à un compte.'],
+                        'old' => compact('email', 'firstName', 'lastName'),
+                    ]);
+                    return;
+                }
+            }
+
+            $statement = $pdo->prepare(
+                'INSERT INTO users (email, password_hash, role, customer_id)
+                 VALUES (:email, :password_hash, :role, :customer_id)'
+            );
+            $statement->execute([
+                'email' => $email,
+                'password_hash' => password_hash($password, PASSWORD_DEFAULT),
+                'role' => 'cliente',
+                'customer_id' => $customerId,
+            ]);
+            $userId = (int) $pdo->lastInsertId();
+            AuditLogger::record('user.registered', 'user', $userId, ['role' => 'cliente']);
+            $pdo->commit();
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $exception;
+        }
 
         $_SESSION['flash'] = 'Compte créé. Vous pouvez maintenant vous connecter.';
         Flight::redirect('/login');
@@ -75,6 +130,7 @@ final class AuthController
         $user = $statement->fetch();
 
         if ($user === false || !password_verify($password, $user['password_hash'])) {
+            AuditLogger::record('auth.login_failed', 'authentication');
             $_SESSION['auth_error'] = 'E-mail ou mot de passe incorrect.';
             Flight::redirect('/login');
             return;
@@ -84,6 +140,7 @@ final class AuthController
         $_SESSION['user_id'] = (int) $user['id'];
         $_SESSION['role'] = $user['role'];
         $_SESSION['customer_id'] = $user['customer_id'] !== null ? (int) $user['customer_id'] : null;
+        AuditLogger::record('auth.login_succeeded', 'user', (int) $user['id']);
         $_SESSION['flash'] = 'Connexion réussie.';
         Flight::redirect('/');
     }
@@ -93,6 +150,7 @@ final class AuthController
         if (!verify_csrf()) {
             Flight::halt(419, 'Session expirée');
         }
+        AuditLogger::record('auth.logout', 'user', (int) $_SESSION['user_id']);
         $_SESSION = [];
         if (ini_get('session.use_cookies')) {
             $params = session_get_cookie_params();

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/models/CustomerRepository.php';
+require_once dirname(__DIR__) . '/models/AuditLogger.php';
 
 final class CustomerController
 {
@@ -108,7 +109,8 @@ final class CustomerController
         }
 
         if ($id === null) {
-            $repository->create($data);
+            $customerId = $repository->create($data);
+            AuditLogger::record('customer.created', 'customer', $customerId);
             $_SESSION['flash'] = 'Cliente ajoutée avec succès.';
             Flight::redirect('/customers');
             return;
@@ -118,6 +120,7 @@ final class CustomerController
             Flight::notFound();
             return;
         }
+        AuditLogger::record('customer.updated', 'customer', $id);
         $_SESSION['flash'] = 'Cliente modifiée avec succès.';
         Flight::redirect('/customers/' . $id);
     }
@@ -132,6 +135,7 @@ final class CustomerController
             Flight::notFound();
             return;
         }
+        AuditLogger::record('customer.deleted', 'customer', (int) $id);
         $_SESSION['flash'] = 'Cliente supprimée avec succès.';
         Flight::redirect('/customers');
     }

@@ -9,6 +9,14 @@
     <h1>Inscription</h1>
     <form method="post" action="/register">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
+        <label>Prénom
+            <input type="text" name="first_name" value="<?= htmlspecialchars($old['firstName'] ?? '') ?>" required maxlength="100" autocomplete="given-name">
+        </label>
+        <?php if (!empty($errors['first_name'])): ?><p role="alert"><?= htmlspecialchars($errors['first_name']) ?></p><?php endif; ?>
+        <label>Nom
+            <input type="text" name="last_name" value="<?= htmlspecialchars($old['lastName'] ?? '') ?>" required maxlength="100" autocomplete="family-name">
+        </label>
+        <?php if (!empty($errors['last_name'])): ?><p role="alert"><?= htmlspecialchars($errors['last_name']) ?></p><?php endif; ?>
         <label>E-mail
             <input type="email" name="email" value="<?= htmlspecialchars($old['email'] ?? '') ?>" required autocomplete="email">
         </label>

@@ -1,0 +1,201 @@
+<?php
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/Database.php';
+require_once __DIR__ . '/AuditLogger.php';
+
+final class OrderRepository
+{
+    private PDO $pdo;
+
+    public function __construct()
+    {
+        $this->pdo = Database::connection();
+    }
+
+    public function customers(): array
+    {
+        return $this->pdo->query(
+            'SELECT id, first_name, last_name FROM customers WHERE deleted_at IS NULL AND is_active = 1 ORDER BY last_name'
+        )->fetchAll();
+    }
+
+    public function products(): array
+    {
+        return $this->pdo->query(
+            'SELECT id, name, price_ariary, stock FROM products WHERE deleted_at IS NULL AND is_active = 1 ORDER BY name'
+        )->fetchAll();
+    }
+
+    public function count(string $search, string $status, ?int $customerId = null): int
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT COUNT(*) FROM orders o JOIN customers c ON c.id = o.customer_id
+             WHERE o.deleted_at IS NULL
+               AND (:search = "" OR c.first_name LIKE :term OR c.last_name LIKE :term OR CAST(o.id AS TEXT) LIKE :term)
+               AND (:status = "" OR o.status = :status)
+               AND (:customer_id IS NULL OR o.customer_id = :customer_id)'
+        );
+        $statement->execute([
+            'search' => $search,
+            'term' => '%' . $search . '%',
+            'status' => $status,
+            'customer_id' => $customerId,
+        ]);
+        return (int) $statement->fetchColumn();
+    }
+
+    public function paginate(string $search, string $status, int $limit, int $offset, ?int $customerId = null): array
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT o.*, c.first_name, c.last_name FROM orders o
+             JOIN customers c ON c.id = o.customer_id
+             WHERE o.deleted_at IS NULL
+               AND (:search = "" OR c.first_name LIKE :term OR c.last_name LIKE :term OR CAST(o.id AS TEXT) LIKE :term)
+               AND (:status = "" OR o.status = :status)
+               AND (:customer_id IS NULL OR o.customer_id = :customer_id)
+             ORDER BY o.created_at DESC, o.id DESC LIMIT :limit OFFSET :offset'
+        );
+        $statement->bindValue('search', $search);
+        $statement->bindValue('term', '%' . $search . '%');
+        $statement->bindValue('status', $status);
+        $statement->bindValue('customer_id', $customerId, $customerId === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
+        $statement->bindValue('limit', $limit, PDO::PARAM_INT);
+        $statement->bindValue('offset', $offset, PDO::PARAM_INT);
+        $statement->execute();
+        return $statement->fetchAll();
+    }
+
+    public function find(int $id, ?int $customerId = null): ?array
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT o.*, c.first_name, c.last_name FROM orders o
+             JOIN customers c ON c.id = o.customer_id
+             WHERE o.id = :id AND o.deleted_at IS NULL
+               AND (:customer_id IS NULL OR o.customer_id = :customer_id)'
+        );
+        $statement->execute(['id' => $id, 'customer_id' => $customerId]);
+        $order = $statement->fetch();
+        return $order === false ? null : $order;
+    }
+
+    public function lines(int $orderId): array
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT ol.*, p.name AS product_name FROM order_lines ol
+             JOIN products p ON p.id = ol.product_id WHERE ol.order_id = :order_id'
+        );
+        $statement->execute(['order_id' => $orderId]);
+        return $statement->fetchAll();
+    }
+
+    public function create(int $customerId, int $createdBy, array $items): int
+    {
+        $this->pdo->beginTransaction();
+        try {
+            $customer = $this->pdo->prepare(
+                'SELECT id FROM customers WHERE id = :id AND is_active = 1 AND deleted_at IS NULL'
+            );
+            $customer->execute(['id' => $customerId]);
+            if ($customer->fetchColumn() === false) {
+                throw new DomainException('Cliente introuvable.');
+            }
+
+            $insertOrder = $this->pdo->prepare(
+                'INSERT INTO orders (customer_id, created_by) VALUES (:customer_id, :created_by)'
+            );
+            $insertOrder->execute(['customer_id' => $customerId, 'created_by' => $createdBy]);
+            $orderId = (int) $this->pdo->lastInsertId();
+            $total = 0;
+
+            $findProduct = $this->pdo->prepare(
+                'SELECT id, price_ariary, stock FROM products
+                 WHERE id = :id AND is_active = 1 AND deleted_at IS NULL'
+            );
+            $decreaseStock = $this->pdo->prepare(
+                'UPDATE products SET stock = stock - :quantity, updated_at = CURRENT_TIMESTAMP
+                 WHERE id = :id AND stock >= :quantity'
+            );
+            $insertLine = $this->pdo->prepare(
+                'INSERT INTO order_lines (order_id, product_id, quantity, unit_price_ariary)
+                 VALUES (:order_id, :product_id, :quantity, :unit_price_ariary)'
+            );
+
+            foreach ($items as $item) {
+                $findProduct->execute(['id' => $item['product_id']]);
+                $product = $findProduct->fetch();
+                if ($product === false || $product['stock'] < $item['quantity']) {
+                    throw new DomainException('Un produit est indisponible ou le stock est insuffisant.');
+                }
+                $decreaseStock->execute(['quantity' => $item['quantity'], 'id' => $item['product_id']]);
+                if ($decreaseStock->rowCount() !== 1) {
+                    throw new DomainException('Le stock a changé. Vérifiez la commande.');
+                }
+                $insertLine->execute([
+                    'order_id' => $orderId,
+                    'product_id' => $item['product_id'],
+                    'quantity' => $item['quantity'],
+                    'unit_price_ariary' => $product['price_ariary'],
+                ]);
+                $total += $product['price_ariary'] * $item['quantity'];
+            }
+
+            $updateTotal = $this->pdo->prepare('UPDATE orders SET total_ariary = :total WHERE id = :id');
+            $updateTotal->execute(['total' => $total, 'id' => $orderId]);
+            AuditLogger::record('order.created', 'order', $orderId, ['line_count' => count($items)]);
+            $this->pdo->commit();
+            return $orderId;
+        } catch (Throwable $exception) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $exception;
+        }
+    }
+
+    public function updateStatus(int $id, string $status, string $paymentStatus): bool
+    {
+        $this->pdo->beginTransaction();
+        try {
+            $find = $this->pdo->prepare('SELECT status FROM orders WHERE id = :id AND deleted_at IS NULL');
+            $find->execute(['id' => $id]);
+            $oldStatus = $find->fetchColumn();
+            if ($oldStatus === false) {
+                $this->pdo->rollBack();
+                return false;
+            }
+            if (in_array($oldStatus, ['annule', 'livre'], true) && $status !== $oldStatus) {
+                throw new DomainException('Une commande livrée ou annulée ne peut plus changer de statut.');
+            }
+
+            if ($status === 'annule' && $oldStatus !== 'annule') {
+                $restore = $this->pdo->prepare(
+                    'UPDATE products SET stock = stock + (
+                         SELECT COALESCE(SUM(quantity), 0) FROM order_lines WHERE order_id = :order_id AND product_id = products.id
+                     ), updated_at = CURRENT_TIMESTAMP
+                     WHERE id IN (SELECT product_id FROM order_lines WHERE order_id = :order_id)'
+                );
+                $restore->execute(['order_id' => $id]);
+            }
+
+            $update = $this->pdo->prepare(
+                'UPDATE orders SET status = :status, payment_status = :payment_status,
+                    updated_at = CURRENT_TIMESTAMP WHERE id = :id'
+            );
+            $update->execute(['id' => $id, 'status' => $status, 'payment_status' => $paymentStatus]);
+            AuditLogger::record('order.status_updated', 'order', $id, [
+                'from' => $oldStatus,
+                'to' => $status,
+                'payment_status' => $paymentStatus,
+            ]);
+            $this->pdo->commit();
+            return true;
+        } catch (Throwable $exception) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $exception;
+        }
+    }
+}

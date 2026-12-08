@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-labelledby="title">
+  <title id="title">Icône Saxia</title>
+  <circle cx="48" cy="48" r="46" fill="#FFF9FC"/>
+  <path d="M39 21h8v8c12 2 19 11 19 23v4h-8v-4c0-9-5-15-15-15s-15 6-15 15v4h-8v-4c0-12 7-21 19-23z" fill="#7A003C"/>
+  <path d="M20 53h56l7 19H13zm-6 23h68l6 13H8z" fill="#7A003C"/>
+  <path d="M27 58c2 7 6 11 11 11s9-4 11-11m4 0c2 7 6 11 11 11s9-4 11-11" fill="none" stroke="#FFF9FC" stroke-width="2.5"/>
+</svg>

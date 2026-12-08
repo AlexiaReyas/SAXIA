@@ -79,9 +79,11 @@ Une suppression logique sera privilégiée pour les données métier liées à u
 
 Pour une commande, la suppression logique sera à privilégier afin de conserver les lignes de commande et les traces de paiement. Pour une cliente liée à plusieurs commandes, la suppression définitive sera bloquée ou remplacée par une désactivation. Le choix final sera documenté dans le modèle de données.
 
+Lorsqu'une commande est créée, son prix est copié dans chaque ligne et la quantité est réservée immédiatement sur le stock. Si la vendeuse annule une commande non livrée, les quantités sont restituées dans une transaction. Une commande livrée ou annulée est considérée comme terminale afin d'éviter une restitution de stock en double.
+
 ## 8. Tableau de bord
 
-Les indicateurs seront adaptés à l'activité réelle : nombre de clientes, nombre de sacs en stock, chiffre d'affaires enregistré, commandes en attente et commandes livrées. Les valeurs chiffrées devront être calculées depuis la base SQLite et non saisies en dur. Un graphique en barres pourra représenter les commandes par mois ; un graphique en anneau peut convenir aux statuts mais peut rendre les petites différences difficiles à lire.
+Les indicateurs seront adaptés à l'activité réelle : nombre de clientes, nombre de sacs actifs, nombre de sacs en stock bas, paiements enregistrés et commandes en attente. Les valeurs chiffrées sont calculées depuis la base SQLite et non saisies en dur. Un graphique SVG en barres représente les montants des commandes par mois ; les commandes annulées sont exclues des montants affichés.
 
 ## 9. Profil
 
@@ -140,6 +142,12 @@ Entre trois et cinq utilisateurs permettent souvent d'identifier plusieurs probl
 PHP 8.2 a été retenu car il est la technologie imposée par le contexte du TP et fournit les fonctions modernes pour les mots de passe, les sessions et PDO. FlightPHP a été retenu pour sa légèreté, ses routes simples et sa courbe d'apprentissage adaptée à ce projet. SQLite a été retenu pour sa base dans un seul fichier et son absence de serveur séparé, mais il peut être moins adapté à une forte concurrence.
 
 Le projet doit conserver Composer pour gérer FlightPHP et ses dépendances. Cette solution facilite l'installation avec `composer install` et évite de télécharger le framework directement dans les fichiers du projet.
+
+### Réinitialisation de mot de passe et journal d'audit
+
+La réinitialisation est réalisable avec un serveur SMTP configuré par variables d'environnement. La base ne conserve que l'empreinte SHA-256 du jeton aléatoire ; le lien expire après une heure et ne peut être utilisé qu'une fois. L'envoi utilise PHPMailer, TLS/SSL et une configuration séparée des sources.
+
+Le journal `audit_logs` enregistre l'acteur, son rôle, le type d'action, l'entité concernée et des détails non sensibles. Son écran est réservé au rôle Admin. Les mots de passe, les jetons et les secrets SMTP ne sont jamais journalisés. Corbeille et historique détaillé ne sont pas inclus dans le périmètre retenu.
 
 ## 20. Points encore ouverts
 

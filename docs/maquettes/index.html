@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Maquette interactive des écrans principaux de l’application Saxia.">
+    <title>Maquettes Saxia</title>
+    <style>
+        :root {
+            color-scheme: light;
+            --brand: #7A003C;
+            --rose: #D8A1BF;
+            --page: #FFF9FC;
+            --surface: #FFFFFF;
+            --text: #262127;
+            --muted: #5F5961;
+            --success: #26734D;
+            --error: #B42318;
+            --warning: #B54708;
+            --border: #DDD4DA;
+            --focus: #145DA0;
+            --radius: 14px;
+            --shadow: 0 8px 26px rgb(65 13 40 / 8%);
+            font-family: "Segoe UI", Arial, sans-serif;
+            color: var(--text);
+            background: var(--page);
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; min-width: 320px; font-size: 16px; line-height: 1.5; }
+        button, input, select { font: inherit; }
+        button, a, input, select { min-height: 44px; }
+        a { color: var(--brand); text-underline-offset: .18em; }
+        a:hover { text-decoration-thickness: 2px; }
+        :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+        .shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }
+        aside { min-width: 0; padding: 22px 16px; background: var(--surface); border-right: 1px solid var(--border); }
+        .brand { display: flex; align-items: center; gap: 12px; padding: 4px 8px 24px; }
+        .brand img { width: 42px; height: 42px; }
+        .brand strong { color: var(--brand); font: italic 28px Georgia, serif; }
+        .brand small { display: block; color: var(--muted); font-size: 11px; letter-spacing: .22em; }
+        .nav-label { margin: 18px 10px 6px; color: var(--muted); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+        .nav { min-width: 0; display: grid; gap: 5px; }
+        .nav button { width: 100%; padding: 9px 12px; text-align: left; color: var(--text); background: transparent; border: 0; border-radius: 9px; cursor: pointer; }
+        .nav button:hover, .nav button[aria-current="page"] { color: var(--brand); background: #F7EAF1; font-weight: 700; }
+        main { min-width: 0; padding: 24px clamp(16px, 3vw, 44px) 48px; }
+        .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
+        .eyebrow { color: var(--muted); font-size: 14px; }
+        .user-chip { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+        .avatar { display: grid; width: 40px; height: 40px; place-items: center; border-radius: 50%; color: var(--brand); background: #F7EAF1; font-weight: 700; }
+        h1, h2, h3 { line-height: 1.2; }
+        h1 { margin: 24px 0 6px; font-size: clamp(26px, 3vw, 34px); }
+        h2 { margin: 0 0 14px; font-size: 21px; }
+        h3 { margin: 0 0 8px; font-size: 17px; }
+        p { margin: 8px 0 14px; }
+        .muted { color: var(--muted); }
+        .intro { margin: 0 0 22px; color: var(--muted); }
+        .row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+        .grid { display: grid; gap: 16px; }
+        .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 22px 0; }
+        .two-col { grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr); }
+        .card { min-width: 0; padding: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+        .stat { display: grid; gap: 4px; }
+        .stat strong { color: var(--brand); font-size: 28px; }
+        .stat span { color: var(--muted); font-size: 14px; }
+        .button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 9px 16px; border: 1px solid var(--brand); border-radius: 9px; color: #fff; background: var(--brand); font-weight: 700; text-decoration: none; cursor: pointer; }
+        .button:hover { background: #5C002D; }
+        .button.secondary { color: var(--brand); background: #fff; }
+        .button.danger { border-color: var(--error); background: var(--error); }
+        .button:disabled, button:disabled { opacity: .48; cursor: not-allowed; }
+        .toolbar { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0; }
+        input, select { min-height: 44px; padding: 9px 12px; border: 1px solid #8B828A; border-radius: 8px; background: #fff; color: var(--text); }
+        label { display: grid; gap: 5px; font-weight: 600; }
+        .field { display: grid; gap: 14px; max-width: 520px; }
+        .field input, .field select { width: 100%; }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; background: #fff; }
+        th, td { padding: 12px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+        th { color: var(--muted); font-size: 13px; }
+        .badge { display: inline-flex; min-height: 28px; align-items: center; padding: 3px 9px; border-radius: 999px; background: #F7EAF1; color: var(--brand); font-size: 13px; font-weight: 700; }
+        .badge.success { color: #185A3A; background: #E5F4EB; }
+        .badge.warning { color: #873700; background: #FFF0DC; }
+        .badge.error { color: #8D1C14; background: #FDE8E6; }
+        .chart { width: 100%; height: auto; }
+        .chart text { fill: var(--muted); font: 12px "Segoe UI", Arial, sans-serif; }
+        .product-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .product-art { display: grid; height: 140px; place-items: center; border-radius: 10px; background: linear-gradient(145deg, #F7EAF1, #FFF9FC); }
+        .product-art img { width: 92px; height: 92px; }
+        .notice { padding: 12px 14px; border-left: 4px solid var(--success); border-radius: 6px; color: #185A3A; background: #E5F4EB; }
+        .notice.error { border-color: var(--error); color: #8D1C14; background: #FDE8E6; }
+        .notice.warning { border-color: var(--warning); color: #873700; background: #FFF0DC; }
+        .empty { padding: 32px 16px; text-align: center; border: 1px dashed #9C9099; border-radius: 10px; }
+        .spinner { display: inline-block; width: 22px; height: 22px; border: 3px solid #E8D5DF; border-top-color: var(--brand); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: middle; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .screen[hidden], [hidden] { display: none !important; }
+        .modal-backdrop { position: fixed; inset: 0; z-index: 3; display: grid; place-items: center; padding: 18px; background: rgb(26 15 22 / 55%); }
+        .modal { width: min(100%, 460px); padding: 24px; border-radius: 14px; background: #fff; box-shadow: 0 20px 70px rgb(0 0 0 / 25%); }
+        .modal h2 { color: var(--error); }
+        .footer-note { margin-top: 28px; color: var(--muted); font-size: 13px; }
+        .mobile-nav { display: none; }
+        @media (max-width: 900px) {
+            .shell { grid-template-columns: 1fr; }
+            aside { padding: 10px 14px; border-right: 0; border-bottom: 1px solid var(--border); }
+            .brand { padding: 4px 8px 10px; }
+            .nav { display: flex; overflow-x: auto; }
+            .nav button { width: auto; flex: 0 0 auto; }
+            .nav-label { display: none; }
+            main { padding-top: 14px; }
+            .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        @media (max-width: 600px) {
+            .two-col, .product-grid { grid-template-columns: 1fr; }
+            .topbar { align-items: flex-start; }
+            .user-chip span:last-child { display: none; }
+            .card { padding: 16px; }
+            .stats { gap: 10px; }
+            .stat strong { font-size: 24px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+        }
+    </style>
+</head>
+<body>
+<div class="shell">
+    <aside aria-label="Navigation de la maquette">
+        <div class="brand">
+            <img src="assets/saxia-icone.svg" alt="">
+            <div><strong>Saxia</strong><small>BAG STORE</small></div>
+        </div>
+        <p class="nav-label">Vendeuse</p>
+        <nav class="nav" aria-label="Écrans">
+            <button type="button" data-screen="dashboard" aria-current="page">Tableau de bord</button>
+            <button type="button" data-screen="customers">Clientes</button>
+            <button type="button" data-screen="orders">Commandes</button>
+            <button type="button" data-screen="forms">Formulaires</button>
+            <button type="button" data-screen="catalog">Catalogue public</button>
+            <button type="button" data-screen="customer">Espace cliente</button>
+            <button type="button" data-screen="login">Connexion</button>
+            <button type="button" data-screen="states">États d’interface</button>
+            <button type="button" data-screen="errors">404 / Accès interdit</button>
+        </nav>
+    </aside>
+    <main>
+        <header class="topbar">
+            <div><span class="eyebrow">Maquette interactive · Saxia</span><div class="muted">Gestion de boutique</div></div>
+            <div class="user-chip"><span class="avatar" aria-hidden="true">M</span><span>Miora · Vendeuse</span></div>
+        </header>
+
+        <section class="screen" id="screen-dashboard" aria-labelledby="dashboard-title">
+            <h1 id="dashboard-title">Bonjour Miora</h1>
+            <p class="intro">Voici le résumé de l’activité Saxia.</p>
+            <div class="grid stats">
+                <article class="card stat"><span>Clientes</span><strong>128</strong><span>Comptes et contacts</span></article>
+                <article class="card stat"><span>Sacs disponibles</span><strong>24</strong><span>Dans 5 catégories</span></article>
+                <article class="card stat"><span>Commandes en attente</span><strong>6</strong><span class="badge warning">À traiter</span></article>
+                <article class="card stat"><span>Stock bas</span><strong>3</strong><span>5 unités ou moins</span></article>
+            </div>
+            <div class="grid two-col">
+                <article class="card">
+                    <h2>Commandes par mois</h2>
+                    <svg class="chart" viewBox="0 0 600 230" role="img" aria-label="Graphique des commandes mensuelles">
+                        <line x1="30" y1="190" x2="580" y2="190" stroke="#DDD4DA"/>
+                        <rect x="65" y="116" width="50" height="74" rx="5" fill="#D8A1BF"/><rect x="155" y="82" width="50" height="108" rx="5" fill="#7A003C"/>
+                        <rect x="245" y="96" width="50" height="94" rx="5" fill="#D8A1BF"/><rect x="335" y="54" width="50" height="136" rx="5" fill="#7A003C"/>
+                        <rect x="425" y="69" width="50" height="121" rx="5" fill="#D8A1BF"/><rect x="515" y="36" width="50" height="154" rx="5" fill="#7A003C"/>
+                        <text x="90" y="214" text-anchor="middle">Juil.</text><text x="180" y="214" text-anchor="middle">Août</text><text x="270" y="214" text-anchor="middle">Sept.</text>
+                        <text x="360" y="214" text-anchor="middle">Oct.</text><text x="450" y="214" text-anchor="middle">Nov.</text><text x="540" y="214" text-anchor="middle">Déc.</text>
+                    </svg>
+                </article>
+                <article class="card">
+                    <h2>Actions rapides</h2>
+                    <div class="field">
+                        <button class="button" type="button" data-screen-link="orders">Créer une commande</button>
+                        <button class="button secondary" type="button" data-screen-link="customers">Rechercher une cliente</button>
+                        <button class="button secondary" type="button" data-screen-link="catalog">Voir le catalogue</button>
+                    </div>
+                    <p class="footer-note">Un stock bas est signalé par une étiquette et un texte, pas uniquement par une couleur.</p>
+                </article>
+            </div>
+        </section>
+
+        <section class="screen" id="screen-customers" aria-labelledby="customers-title" hidden>
+            <h1 id="customers-title">Clientes</h1>
+            <p class="intro">Rechercher et gérer les fiches clientes.</p>
+            <div class="toolbar">
+                <label>Rechercher une cliente <input type="search" placeholder="Nom, e-mail ou téléphone"></label>
+                <label>Trier par <select><option>Nom A–Z</option><option>Plus récente</option></select></label>
+                <button class="button" type="button" data-toast="Formulaire de création de cliente">Ajouter une cliente</button>
+            </div>
+            <article class="card table-wrap">
+                <table>
+                    <thead><tr><th>Cliente</th><th>E-mail</th><th>Dernière commande</th><th>Statut</th><th>Action</th></tr></thead>
+                    <tbody>
+                        <tr><td>Aina Rakoto</td><td>aina@example.test</td><td>5 déc. 2026</td><td><span class="badge success">Active</span></td><td><button class="button secondary" type="button" data-toast="Fiche cliente Aina">Voir la fiche</button></td></tr>
+                        <tr><td>Mialy Rabe</td><td>mialy@example.test</td><td>3 déc. 2026</td><td><span class="badge success">Active</span></td><td><button class="button secondary" type="button" data-toast="Fiche cliente Mialy">Voir la fiche</button></td></tr>
+                        <tr><td>Noro Andria</td><td>noro@example.test</td><td>—</td><td><span class="badge">Nouveau</span></td><td><button class="button secondary" type="button" data-toast="Fiche cliente Noro">Voir la fiche</button></td></tr>
+                    </tbody>
+                </table>
+            </article>
+            <div class="row" style="justify-content:space-between;margin-top:16px"><span class="muted">1–10 sur 128 clientes</span><div class="row"><button class="button secondary" type="button" disabled>Précédent</button><button class="button secondary" type="button">Suivant</button></div></div>
+            <div class="card" style="margin-top:18px">
+                <h2>Fiche cliente · aperçu</h2>
+                <p><strong>Aina Rakoto</strong> · aina@example.test · +261 34 00 000 00</p>
+                <div class="row"><button class="button secondary" type="button" data-toast="Formulaire de modification de cliente">Modifier</button><button class="button danger" type="button" id="open-delete">Supprimer</button></div>
+            </div>
+        </section>
+
+        <section class="screen" id="screen-orders" aria-labelledby="orders-title" hidden>
+            <h1 id="orders-title">Commandes</h1>
+            <p class="intro">Suivre la préparation, le paiement et la livraison.</p>
+            <div class="toolbar">
+                <label>Rechercher <input type="search" placeholder="Numéro ou nom de cliente"></label>
+                <label>Statut <select><option>Tous les statuts</option><option>En attente</option><option>Préparée</option><option>Livrée</option></select></label>
+                <button class="button" type="button" data-toast="Formulaire nouvelle commande">Créer une commande</button>
+            </div>
+            <article class="card table-wrap">
+                <table>
+                    <thead><tr><th>Commande</th><th>Cliente</th><th>Date</th><th>Statut</th><th>Paiement</th><th>Total</th></tr></thead>
+                    <tbody>
+                        <tr><td><a href="#order-detail" data-screen-link="orders">#S-1042</a></td><td>Aina Rakoto</td><td>7 déc. 2026</td><td><span class="badge warning">En attente</span></td><td>Non payé</td><td>137 000 Ar</td></tr>
+                        <tr><td>#S-1041</td><td>Mialy Rabe</td><td>6 déc. 2026</td><td><span class="badge">Préparée</span></td><td><span class="badge success">Payé</span></td><td>80 000 Ar</td></tr>
+                    </tbody>
+                </table>
+            </article>
+            <article class="card" id="order-detail" style="margin-top:18px">
+                <h2>Détail commande #S-1042</h2>
+                <p>Aina Rakoto · 7 décembre 2026</p>
+                <div class="table-wrap"><table><thead><tr><th>Article</th><th>Qté</th><th>Prix unitaire</th></tr></thead><tbody><tr><td>Saxia Étoile</td><td>1</td><td>65 000 Ar</td></tr><tr><td>Saxia Rose</td><td>1</td><td>72 000 Ar</td></tr></tbody></table></div>
+                <p><strong>Total : 137 000 Ar</strong></p>
+                <div class="row"><label>Statut <select><option>En attente</option><option>Confirmée</option><option>Préparée</option><option>Livrée</option><option>Annulée</option></select></label><label>Paiement <select><option>Non payé</option><option>Partiel</option><option>Payé</option></select></label><button class="button" type="button" data-toast="Statut enregistré">Mettre à jour</button></div>
+                <p class="footer-note">En cas d’annulation avant livraison, le stock réservé est restitué.</p>
+            </article>
+        </section>
+
+        <section class="screen" id="screen-forms" aria-labelledby="forms-title" hidden>
+            <h1 id="forms-title">Formulaires</h1>
+            <p class="intro">Libellés explicites, champs obligatoires visibles et erreurs proches du champ concerné.</p>
+            <div class="grid two-col">
+                <article class="card">
+                    <h2>Ajouter une cliente</h2>
+                    <form class="field">
+                        <label>Prénom <input type="text" placeholder="Ex. Aina" required></label>
+                        <label>Nom <input type="text" placeholder="Ex. Rakoto" required></label>
+                        <label>E-mail <input type="email" placeholder="aina@exemple.test"></label>
+                        <label>Téléphone <input type="tel" placeholder="+261 …"></label>
+                        <div class="row"><button class="button" type="button" data-toast="Cliente enregistrée">Enregistrer</button><button class="button secondary" type="reset">Effacer</button></div>
+                    </form>
+                </article>
+                <article class="card">
+                    <h2>Ajouter un sac</h2>
+                    <form class="field">
+                        <label>Nom du sac <input type="text" placeholder="Ex. Saxia Étoile" required></label>
+                        <label>Catégorie <select><option>Choisir une catégorie</option><option>Sac à main</option><option>Sac de soirée</option></select></label>
+                        <label>Prix en ariary <input type="number" min="0" step="1" placeholder="65000" required></label>
+                        <label>Quantité en stock <input type="number" min="0" step="1" placeholder="8" required></label>
+                        <label>Description <input type="text" placeholder="Détails utiles pour la cliente"></label>
+                        <button class="button" type="button" data-toast="Sac enregistré">Enregistrer le sac</button>
+                    </form>
+                </article>
+                <article class="card">
+                    <h2>Nouvelle commande</h2>
+                    <form class="field">
+                        <label>Cliente <select><option>Choisir une cliente</option><option>Aina Rakoto</option><option>Mialy Rabe</option></select></label>
+                        <label>Produit <select><option>Saxia Étoile · 65 000 Ar · stock 8</option><option>Saxia Rose · 72 000 Ar · stock 5</option></select></label>
+                        <label>Quantité <input type="number" min="1" value="1"></label>
+                        <p class="muted">Le stock est vérifié lors de l’enregistrement.</p>
+                        <button class="button" type="button" data-toast="Commande créée">Créer la commande</button>
+                    </form>
+                </article>
+                <article class="card">
+                    <h2>Validation d’un champ</h2>
+                    <label>Adresse e-mail <input type="email" aria-invalid="true" aria-describedby="email-error" value="aina@"></label>
+                    <p id="email-error" class="notice error" role="alert">Saisissez une adresse e-mail valide.</p>
+                    <p class="muted">Exemple d’erreur côté serveur, associée au champ correspondant.</p>
+                </article>
+            </div>
+        </section>
+
+        <section class="screen" id="screen-catalog" aria-labelledby="catalog-title" hidden>
+            <div class="row" style="align-items:flex-start;justify-content:space-between">
+                <div><h1 id="catalog-title">Carry your style, every single day</h1><p class="intro">Découvrez les sacs Saxia disponibles.</p></div>
+                <img src="assets/saxia-campagne-originale.png" alt="Visuel de marque Saxia avec sacs illustrés" style="width:min(36%,300px);border-radius:12px">
+            </div>
+            <div class="toolbar"><label>Rechercher un modèle <input type="search" placeholder="Ex. Saxia Rose"></label><label>Catégorie <select><option>Toutes</option><option>Sac à main</option><option>Sac de soirée</option></select></label><button class="button" type="button">Filtrer</button></div>
+            <div class="grid product-grid">
+                <article class="card"><div class="product-art"><img src="assets/saxia-icone.svg" alt=""></div><h2 style="margin-top:14px">Saxia Étoile</h2><p class="muted">Sac à main · Bordeaux</p><p><strong>65 000 Ar</strong> · En stock</p><button class="button" type="button" data-toast="Détail du sac Saxia Étoile">Voir le sac</button></article>
+                <article class="card"><div class="product-art"><img src="assets/saxia-icone.svg" alt=""></div><h2 style="margin-top:14px">Saxia Rose</h2><p class="muted">Sac à main · Rose poudré</p><p><strong>72 000 Ar</strong> · En stock</p><button class="button" type="button" data-toast="Détail du sac Saxia Rose">Voir le sac</button></article>
+                <article class="card"><div class="product-art"><img src="assets/saxia-icone.svg" alt=""></div><h2 style="margin-top:14px">Saxia Nuit</h2><p class="muted">Sac de soirée</p><p><strong>80 000 Ar</strong> · Stock bas</p><button class="button" type="button" data-toast="Détail du sac Saxia Nuit">Voir le sac</button></article>
+            </div>
+        </section>
+
+        <section class="screen" id="screen-customer" aria-labelledby="customer-space-title" hidden>
+            <h1 id="customer-space-title">Mes commandes</h1>
+            <p class="intro">Bonjour Aina. Cette liste contient uniquement vos commandes.</p>
+            <div class="row"><button class="button" type="button" data-screen-link="catalog">Découvrir le catalogue</button><button class="button secondary" type="button" data-screen-link="login">Mon profil</button></div>
+            <article class="card table-wrap" style="margin-top:20px">
+                <table>
+                    <thead><tr><th>Commande</th><th>Date</th><th>Articles</th><th>Statut</th><th>Paiement</th><th>Total</th></tr></thead>
+                    <tbody><tr><td>#S-1042</td><td>7 déc. 2026</td><td>2 sacs</td><td><span class="badge warning">En attente</span></td><td>À confirmer</td><td>137 000 Ar</td></tr></tbody>
+                </table>
+            </article>
+            <p class="notice" role="status">La vendeuse confirmera la commande et le paiement hors ligne.</p>
+        </section>
+
+        <section class="screen" id="screen-login" aria-labelledby="login-title" hidden>
+            <div class="grid two-col">
+                <article class="card">
+                    <div style="text-align:center"><img src="assets/saxia-logo-original.png" alt="Logo Saxia Bag Store" style="width:min(100%,260px);border-radius:12px"></div>
+                    <h1 id="login-title">Connexion</h1>
+                    <p class="intro">Connectez-vous pour suivre votre espace Saxia.</p>
+                    <form class="field">
+                        <label>E-mail <input type="email" placeholder="nom@exemple.com" autocomplete="email"></label>
+                        <label>Mot de passe <input type="password" placeholder="Votre mot de passe" autocomplete="current-password"></label>
+                        <a href="#forgot">Mot de passe oublié ?</a>
+                        <button class="button" type="button" data-toast="Connexion en cours (maquette)">Se connecter</button>
+                    </form>
+                    <p>Pas encore de compte ? <a href="#register">Créer un compte</a></p>
+                </article>
+                <article class="card" style="background:#F7EAF1">
+                    <h2>Bienvenue chez Saxia</h2>
+                    <p>Des accessoires pour accompagner votre style, chaque jour.</p>
+                    <p class="muted">Le catalogue peut être consulté sans compte. La connexion est nécessaire pour suivre vos commandes.</p>
+                    <button class="button secondary" type="button" data-screen-link="catalog">Voir le catalogue</button>
+                </article>
+            </div>
+        </section>
+
+        <section class="screen" id="screen-states" aria-labelledby="states-title" hidden>
+            <h1 id="states-title">États d’interface</h1>
+            <p class="intro">Exemples à utiliser dans les listes, formulaires et actions.</p>
+            <div class="grid two-col">
+                <article class="card"><h2>Chargement</h2><p role="status"><span class="spinner" aria-hidden="true"></span> Chargement des commandes…</p></article>
+                <article class="card"><h2>Succès</h2><p class="notice" role="status">Commande enregistrée avec succès.</p></article>
+                <article class="card"><h2>Erreur</h2><p class="notice error" role="alert">Impossible d’enregistrer la commande. Vérifiez les champs signalés.</p></article>
+                <article class="card"><h2>Avertissement</h2><p class="notice warning">Stock bas : il reste 2 sacs Saxia Nuit.</p></article>
+                <article class="card"><h2>Liste vide</h2><div class="empty"><h3>Aucune cliente trouvée</h3><p class="muted">Essayez une autre recherche ou ajoutez une cliente.</p><button class="button" type="button" data-toast="Formulaire de création">Ajouter une cliente</button></div></article>
+                <article class="card"><h2>Action désactivée</h2><p class="muted">Une action indisponible est explicitement désactivée.</p><button class="button" type="button" disabled>Enregistrer</button></article>
+            </div>
+            <p id="toast" class="notice" role="status" hidden></p>
+        </section>
+
+        <section class="screen" id="screen-errors" aria-labelledby="errors-title" hidden>
+            <h1 id="errors-title">Pages d’erreur</h1>
+            <div class="grid two-col">
+                <article class="card"><span class="badge">404</span><h2 style="margin-top:12px">Page introuvable</h2><p>Cette adresse n’existe pas ou n’est plus disponible.</p><a class="button" href="#home" data-screen-link="dashboard">Retour au tableau de bord</a></article>
+                <article class="card"><span class="badge error">403</span><h2 style="margin-top:12px">Accès interdit</h2><p>Vous n’avez pas les droits nécessaires pour consulter cette page.</p><a href="#home" data-screen-link="dashboard">Retour à l’accueil</a></article>
+            </div>
+            <p class="footer-note">Ne pas exposer les détails techniques, chemins internes ou requêtes SQL.</p>
+        </section>
+    </main>
+</div>
+
+<div class="modal-backdrop" id="delete-modal" role="presentation" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" aria-describedby="modal-description">
+        <h2 id="modal-title">Supprimer cette cliente ?</h2>
+        <p id="modal-description">Cette cliente sera désactivée. Ses commandes et leur historique seront conservés.</p>
+        <div class="row" style="justify-content:flex-end">
+            <button class="button secondary" type="button" id="cancel-delete">Annuler</button>
+            <button class="button danger" type="button" id="confirm-delete">Confirmer la suppression</button>
+        </div>
+    </section>
+</div>
+<script>
+    const buttons = document.querySelectorAll('[data-screen]');
+    const panels = document.querySelectorAll('.screen');
+    function showScreen(name) {
+        panels.forEach(panel => { panel.hidden = panel.id !== `screen-${name}`; });
+        buttons.forEach(button => {
+            if (button.dataset.screen === name) button.setAttribute('aria-current', 'page');
+            else button.removeAttribute('aria-current');
+        });
+    }
+    buttons.forEach(button => button.addEventListener('click', () => showScreen(button.dataset.screen)));
+    document.querySelectorAll('[data-screen-link]').forEach(button => button.addEventListener('click', () => showScreen(button.dataset.screenLink)));
+    const modal = document.getElementById('delete-modal');
+    document.getElementById('open-delete').addEventListener('click', () => { modal.hidden = false; document.getElementById('cancel-delete').focus(); });
+    document.getElementById('cancel-delete').addEventListener('click', () => { modal.hidden = true; document.getElementById('open-delete').focus(); });
+    document.getElementById('confirm-delete').addEventListener('click', () => { modal.hidden = true; showScreen('states'); const toast = document.getElementById('toast'); toast.textContent = 'Cliente supprimée (simulation de maquette).'; toast.hidden = false; });
+    document.querySelectorAll('[data-toast]').forEach(button => button.addEventListener('click', () => {
+        showScreen('states');
+        const toast = document.getElementById('toast');
+        toast.textContent = `${button.dataset.toast} — aperçu uniquement.`;
+        toast.hidden = false;
+    }));
+</script>
+</body>
+</html>

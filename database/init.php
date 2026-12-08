@@ -14,17 +14,16 @@ foreach ([$schemaFile, $seedFile] as $file) {
     }
 }
 
-if (file_exists($databaseFile)) {
-    unlink($databaseFile);
-}
-
 try {
+    $isNewDatabase = !file_exists($databaseFile);
     $pdo = new PDO('sqlite:' . $databaseFile);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $pdo->exec(file_get_contents($schemaFile));
-    $pdo->exec(file_get_contents($seedFile));
+    if ($isNewDatabase) {
+        $pdo->exec(file_get_contents($seedFile));
+    }
 
-    echo "Base SQLite créée : {$databaseFile}" . PHP_EOL;
+    echo ($isNewDatabase ? 'Base SQLite créée : ' : 'Base SQLite mise à jour sans perte de données : ') . $databaseFile . PHP_EOL;
     echo 'Tables vérifiées : ' . $pdo->query(
         "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
     )->fetchColumn() . PHP_EOL;

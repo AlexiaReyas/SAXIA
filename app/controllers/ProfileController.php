@@ -1,0 +1,155 @@
+<?php
+
+declare(strict_types=1);
+
+require_once dirname(__DIR__) . '/models/Database.php';
+require_once dirname(__DIR__) . '/models/AuditLogger.php';
+
+final class ProfileController
+{
+    public static function show(): void
+    {
+        require_role(['cliente', 'vendeuse', 'admin']);
+        $user = self::loadUser();
+        Flight::render('profile/index', ['user' => $user, 'errors' => []]);
+    }
+
+    public static function update(): void
+    {
+        require_role(['cliente', 'vendeuse', 'admin']);
+        if (!verify_csrf()) {
+            Flight::halt(419, 'Session expirée');
+        }
+        $pdo = Database::connection();
+        $user = self::loadUser();
+        $firstName = trim((string) ($_POST['first_name'] ?? ''));
+        $lastName = trim((string) ($_POST['last_name'] ?? ''));
+        $email = trim((string) ($_POST['email'] ?? ''));
+        $phone = trim((string) ($_POST['phone'] ?? ''));
+        $address = trim((string) ($_POST['address'] ?? ''));
+        $errors = [];
+        if ($firstName === '' || strlen($firstName) > 100) {
+            $errors['first_name'] = 'Le prénom est obligatoire.';
+        }
+        if ($lastName === '' || strlen($lastName) > 100) {
+            $errors['last_name'] = 'Le nom est obligatoire.';
+        }
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $errors['email'] = 'Adresse e-mail invalide.';
+        }
+        $statement = $pdo->prepare('SELECT COUNT(*) FROM users WHERE email = :email AND id != :id');
+        $statement->execute(['email' => $email, 'id' => $_SESSION['user_id']]);
+        if ((int) $statement->fetchColumn() > 0) {
+            $errors['email'] = 'Cette adresse e-mail est déjà utilisée.';
+        }
+        if ($errors) {
+            Flight::render('profile/index', [
+                'user' => array_merge($user, compact('firstName', 'lastName', 'email', 'phone', 'address')),
+                'errors' => $errors,
+            ]);
+            return;
+        }
+
+        $pdo->beginTransaction();
+        try {
+            $updateUser = $pdo->prepare(
+                'UPDATE users SET email = :email, updated_at = CURRENT_TIMESTAMP WHERE id = :id'
+            );
+            $updateUser->execute(['email' => $email, 'id' => $_SESSION['user_id']]);
+            if ($user['customer_id'] === null) {
+                $createCustomer = $pdo->prepare(
+                    'INSERT INTO customers (first_name, last_name, email, phone, address)
+                     VALUES (:first_name, :last_name, :email, :phone, :address)'
+                );
+                $createCustomer->execute(compact('firstName', 'lastName', 'email', 'phone', 'address'));
+                $customerId = (int) $pdo->lastInsertId();
+                $link = $pdo->prepare('UPDATE users SET customer_id = :customer_id WHERE id = :id');
+                $link->execute(['customer_id' => $customerId, 'id' => $_SESSION['user_id']]);
+                $_SESSION['customer_id'] = $customerId;
+            } else {
+                $updateCustomer = $pdo->prepare(
+                    'UPDATE customers SET first_name = :first_name, last_name = :last_name,
+                        email = :email, phone = :phone, address = :address, updated_at = CURRENT_TIMESTAMP
+                     WHERE id = :id AND deleted_at IS NULL'
+                );
+                $updateCustomer->execute([
+                    'first_name' => $firstName,
+                    'last_name' => $lastName,
+                    'email' => $email,
+                    'phone' => $phone,
+                    'address' => $address,
+                    'id' => $user['customer_id'],
+                ]);
+            }
+            AuditLogger::record('profile.updated', 'user', (int) $_SESSION['user_id']);
+            $pdo->commit();
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $exception;
+        }
+        $_SESSION['flash'] = 'Profil mis à jour.';
+        Flight::redirect('/profile');
+    }
+
+    public static function changePassword(): void
+    {
+        require_role(['cliente', 'vendeuse', 'admin']);
+        if (!verify_csrf()) {
+            Flight::halt(419, 'Session expirée');
+        }
+        $current = (string) ($_POST['current_password'] ?? '');
+        $new = (string) ($_POST['new_password'] ?? '');
+        $confirm = (string) ($_POST['confirm_password'] ?? '');
+        $pdo = Database::connection();
+        $statement = $pdo->prepare('SELECT password_hash FROM users WHERE id = :id AND is_active = 1');
+        $statement->execute(['id' => $_SESSION['user_id']]);
+        $hash = $statement->fetchColumn();
+        if (!is_string($hash) || !password_verify($current, $hash)) {
+            $_SESSION['flash_error'] = 'Le mot de passe actuel est incorrect.';
+            Flight::redirect('/profile');
+            return;
+        }
+        if (strlen($new) < 8 || $new !== $confirm) {
+            $_SESSION['flash_error'] = 'Le nouveau mot de passe doit contenir au moins 8 caractères et les deux saisies doivent correspondre.';
+            Flight::redirect('/profile');
+            return;
+        }
+        $pdo->beginTransaction();
+        try {
+            $update = $pdo->prepare(
+                'UPDATE users SET password_hash = :hash, updated_at = CURRENT_TIMESTAMP WHERE id = :id'
+            );
+            $update->execute([
+                'hash' => password_hash($new, PASSWORD_DEFAULT),
+                'id' => $_SESSION['user_id'],
+            ]);
+            AuditLogger::record('profile.password_changed', 'user', (int) $_SESSION['user_id']);
+            $pdo->commit();
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $exception;
+        }
+        session_regenerate_id(true);
+        $_SESSION['flash'] = 'Mot de passe modifié.';
+        Flight::redirect('/profile');
+    }
+
+    private static function loadUser(): array
+    {
+        $statement = Database::connection()->prepare(
+            'SELECT u.id, u.email, u.role, u.customer_id, c.first_name, c.last_name, c.phone, c.address
+             FROM users u LEFT JOIN customers c ON c.id = u.customer_id
+             WHERE u.id = :id AND u.is_active = 1 AND u.deleted_at IS NULL'
+        );
+        $statement->execute(['id' => $_SESSION['user_id']]);
+        $user = $statement->fetch();
+        if ($user === false) {
+            Flight::halt(404, 'Profil introuvable');
+        }
+        return $user;
+    }
+}

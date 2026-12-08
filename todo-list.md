@@ -64,42 +64,43 @@
 
 ## 7. Niveau 2 - fonctions complètes
 
-- [ ] Gérer les catégories de sacs.
-- [ ] Gérer les sacs et leurs stocks.
-- [ ] Gérer les commandes et leurs lignes.
-- [ ] Ajouter l’espace « Mes commandes » pour une cliente.
-- [ ] Permettre à une vendeuse de modifier les statuts.
-- [ ] Ajouter la pagination, la recherche et les filtres aux principales listes.
-- [ ] Préparer quelques indicateurs pertinents.
-- [ ] Ajouter un graphique au tableau de bord.
-- [ ] Permettre la modification du profil.
-- [ ] Permettre le changement de mot de passe.
+- [x] Gérer les catégories de sacs.
+- [x] Gérer les sacs et leurs stocks.
+- [x] Gérer les commandes et leurs lignes.
+- [x] Ajouter l’espace « Mes commandes » pour une cliente.
+- [x] Permettre à une vendeuse de modifier les statuts.
+- [x] Ajouter la pagination, la recherche et les filtres aux principales listes.
+- [x] Préparer quelques indicateurs pertinents.
+- [x] Ajouter un graphique au tableau de bord.
+- [x] Permettre la modification du profil.
+- [x] Permettre le changement de mot de passe.
 
 ## 8. Niveau 3 - avancé
 
-- [ ] Définir si la fonctionnalité de mot de passe oublié est réalisable.
-- [ ] Ajouter la réinitialisation par e-mail si la démarche est choisie.
-- [ ] Ajouter une corbeille si elle est conservée.
-- [ ] Ajouter un historique des modifications.
-- [ ] Ajouter un journal des actions `AuditLog`.
+- [x] Définir si la fonctionnalité de mot de passe oublié est réalisable — faisable avec SMTP configuré par variables d’environnement.
+- [x] Ajouter la réinitialisation par e-mail avec jeton à usage unique et à durée limitée.
+- [ ] Ajouter une corbeille — non retenue dans le périmètre actuel.
+- [ ] Ajouter un historique des modifications — non retenu dans le périmètre actuel.
+- [x] Ajouter un journal des actions `AuditLog`, visible uniquement par Admin.
+- [ ] Configurer les variables SMTP dans l’environnement de déploiement.
 
 ## 9. Design et maquettes
 
-- [ ] Créer une persona vendeuse.
-- [ ] Créer une persona cliente.
-- [ ] Dessiner les parcours principaux des deux profils.
-- [ ] Définir la charte graphique avec les couleurs Saxia.
-- [ ] Ajouter les versions du logo.
-- [ ] Calculer les contrastes des principales combinaisons de couleurs.
-- [ ] Définir les polices, les espacements, la grille et la hiérarchie.
-- [ ] Maquetter la page de connexion.
-- [ ] Maquetter le tableau de bord.
-- [ ] Maquetter les listes, les détails et les formulaires.
-- [ ] Maquetter la confirmation de suppression.
-- [ ] Maquetter les pages 404 et accès interdit.
-- [ ] Maquetter les états chargement, succès, erreur, vide et désactivé.
-- [ ] Tester les maquettes avec au moins deux personnes.
-- [ ] Noter les modifications issues des tests.
+- [x] Créer une persona vendeuse — hypothèse à valider avec les personnes utilisatrices.
+- [x] Créer une persona cliente — hypothèse à valider avec les personnes utilisatrices.
+- [x] Dessiner les parcours principaux des deux profils.
+- [x] Définir la charte graphique avec les couleurs Saxia.
+- [x] Ajouter les versions du logo — SVG de maquette et visuels originaux fournis.
+- [x] Calculer les contrastes des principales combinaisons de couleurs.
+- [x] Définir les polices, les espacements, la grille et la hiérarchie.
+- [x] Maquetter la page de connexion.
+- [x] Maquetter le tableau de bord.
+- [x] Maquetter les listes, les détails et les formulaires.
+- [x] Maquetter la confirmation de suppression.
+- [x] Maquetter les pages 404 et accès interdit.
+- [x] Maquetter les états chargement, succès, erreur, vide et désactivé.
+- [ ] Tester les maquettes avec au moins deux personnes — protocole dans `docs/maquettes/test-utilisateur.md`.
+- [ ] Noter les modifications issues des tests
 
 ## 10. Interface finale
 

@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/controllers/AuthController.php';
 require_once __DIR__ . '/controllers/CustomerController.php';
+require_once __DIR__ . '/controllers/CatalogController.php';
+require_once __DIR__ . '/controllers/OrderController.php';
+require_once __DIR__ . '/controllers/DashboardController.php';
+require_once __DIR__ . '/controllers/ProfileController.php';
+require_once __DIR__ . '/controllers/PasswordResetController.php';
+require_once __DIR__ . '/controllers/AuditController.php';
 
 function csrf_token(): string
 {
@@ -36,11 +42,13 @@ Flight::map('notFound', function () {
 });
 
 Flight::map('error', function (Throwable $exception) {
+    error_log((string) $exception);
     Flight::response()->status(500);
     Flight::render('errors/500');
 });
 
 Flight::set('flight.views.path', __DIR__ . '/views');
+define('APP_VIEW_PATH', __DIR__ . '/views');
 
 Flight::route('GET /', function () {
     Flight::render('hello', ['title' => 'Saxia']);
@@ -51,6 +59,10 @@ Flight::route('POST /register', [AuthController::class, 'register']);
 Flight::route('GET /login', [AuthController::class, 'loginForm']);
 Flight::route('POST /login', [AuthController::class, 'login']);
 Flight::route('POST /logout', [AuthController::class, 'logout']);
+Flight::route('GET /forgot-password', [PasswordResetController::class, 'requestForm']);
+Flight::route('POST /forgot-password', [PasswordResetController::class, 'request']);
+Flight::route('GET /reset-password', [PasswordResetController::class, 'resetForm']);
+Flight::route('POST /reset-password', [PasswordResetController::class, 'reset']);
 
 Flight::route('GET /customers', [CustomerController::class, 'index']);
 Flight::route('GET /customers/create', [CustomerController::class, 'createForm']);
@@ -59,6 +71,37 @@ Flight::route('GET /customers/@id', [CustomerController::class, 'show']);
 Flight::route('GET /customers/@id/edit', [CustomerController::class, 'editForm']);
 Flight::route('POST /customers/@id', [CustomerController::class, 'update']);
 Flight::route('POST /customers/@id/delete', [CustomerController::class, 'delete']);
+
+Flight::route('GET /catalog', [CatalogController::class, 'publicIndex']);
+Flight::route('GET /catalog/@id', [CatalogController::class, 'publicShow']);
+
+Flight::route('GET /categories', [CatalogController::class, 'categories']);
+Flight::route('GET /categories/create', [CatalogController::class, 'categoryForm']);
+Flight::route('POST /categories', [CatalogController::class, 'saveCategory']);
+Flight::route('GET /categories/@id/edit', [CatalogController::class, 'categoryForm']);
+Flight::route('POST /categories/@id', [CatalogController::class, 'saveCategory']);
+Flight::route('POST /categories/@id/delete', [CatalogController::class, 'deleteCategory']);
+
+Flight::route('GET /products', [CatalogController::class, 'products']);
+Flight::route('GET /products/create', [CatalogController::class, 'productForm']);
+Flight::route('POST /products', [CatalogController::class, 'saveProduct']);
+Flight::route('GET /products/@id/edit', [CatalogController::class, 'productForm']);
+Flight::route('POST /products/@id', [CatalogController::class, 'saveProduct']);
+Flight::route('POST /products/@id/delete', [CatalogController::class, 'deleteProduct']);
+
+Flight::route('GET /orders', [OrderController::class, 'index']);
+Flight::route('GET /orders/create', [OrderController::class, 'createForm']);
+Flight::route('POST /orders', [OrderController::class, 'create']);
+Flight::route('GET /orders/new', [OrderController::class, 'customerCreateForm']);
+Flight::route('POST /orders/new', [OrderController::class, 'customerCreate']);
+Flight::route('GET /orders/@id', [OrderController::class, 'show']);
+Flight::route('POST /orders/@id/status', [OrderController::class, 'updateStatus']);
+
+Flight::route('GET /dashboard', [DashboardController::class, 'index']);
+Flight::route('GET /profile', [ProfileController::class, 'show']);
+Flight::route('POST /profile', [ProfileController::class, 'update']);
+Flight::route('POST /profile/password', [ProfileController::class, 'changePassword']);
+Flight::route('GET /admin/audit', [AuditController::class, 'index']);
 
 Flight::route('GET /admin', function () {
     require_role(['admin']);

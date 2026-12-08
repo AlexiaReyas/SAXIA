@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><?= $customer ? 'Modifier une cliente' : 'Ajouter une cliente' ?> - Saxia</title>
+</head>
+<body>
+    <h1><?= $customer ? 'Modifier une cliente' : 'Ajouter une cliente' ?></h1>
+    <form method="post" action="<?= $customer ? '/customers/' . (int) $customer['id'] : '/customers' ?>">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
+        <label>Prénom
+            <input type="text" name="first_name" value="<?= htmlspecialchars($old['first_name'] ?? '') ?>" required maxlength="100">
+        </label>
+        <?php if (!empty($errors['first_name'])): ?><p role="alert"><?= htmlspecialchars($errors['first_name']) ?></p><?php endif; ?>
+        <label>Nom
+            <input type="text" name="last_name" value="<?= htmlspecialchars($old['last_name'] ?? '') ?>" required maxlength="100">
+        </label>
+        <?php if (!empty($errors['last_name'])): ?><p role="alert"><?= htmlspecialchars($errors['last_name']) ?></p><?php endif; ?>
+        <label>E-mail
+            <input type="email" name="email" value="<?= htmlspecialchars($old['email'] ?? '') ?>">
+        </label>
+        <?php if (!empty($errors['email'])): ?><p role="alert"><?= htmlspecialchars($errors['email']) ?></p><?php endif; ?>
+        <label>Téléphone
+            <input type="tel" name="phone" value="<?= htmlspecialchars($old['phone'] ?? '') ?>">
+        </label>
+        <label>Adresse
+            <textarea name="address"><?= htmlspecialchars($old['address'] ?? '') ?></textarea>
+        </label>
+        <button type="submit"><?= $customer ? 'Enregistrer' : 'Ajouter' ?></button>
+    </form>
+    <a href="/customers">Annuler</a>
+</body>
+</html>

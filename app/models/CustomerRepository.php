@@ -1,0 +1,129 @@
+<?php
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/Database.php';
+
+final class CustomerRepository
+{
+    private PDO $pdo;
+
+    public function __construct()
+    {
+        $this->pdo = Database::connection();
+    }
+
+    public function count(string $search = ''): int
+    {
+        $where = 'deleted_at IS NULL';
+        $parameters = [];
+
+        if ($search !== '') {
+            $where .= ' AND (first_name LIKE :search OR last_name LIKE :search OR email LIKE :search OR phone LIKE :search)';
+            $parameters['search'] = '%' . $search . '%';
+        }
+
+        $statement = $this->pdo->prepare("SELECT COUNT(*) FROM customers WHERE {$where}");
+        $statement->execute($parameters);
+        return (int) $statement->fetchColumn();
+    }
+
+    public function paginate(string $search, string $sort, int $page, int $perPage): array
+    {
+        $allowedSorts = [
+            'name' => 'last_name ASC, first_name ASC',
+            'name_desc' => 'last_name DESC, first_name DESC',
+            'recent' => 'created_at DESC',
+        ];
+        $orderBy = $allowedSorts[$sort] ?? $allowedSorts['name'];
+        $offset = ($page - 1) * $perPage;
+        $parameters = [];
+        $where = 'deleted_at IS NULL';
+
+        if ($search !== '') {
+            $where .= ' AND (first_name LIKE :search OR last_name LIKE :search OR email LIKE :search OR phone LIKE :search)';
+            $parameters['search'] = '%' . $search . '%';
+        }
+
+        $statement = $this->pdo->prepare(
+            "SELECT * FROM customers WHERE {$where} ORDER BY {$orderBy} LIMIT :limit OFFSET :offset"
+        );
+        foreach ($parameters as $name => $value) {
+            $statement->bindValue($name, $value);
+        }
+        $statement->bindValue('limit', $perPage, PDO::PARAM_INT);
+        $statement->bindValue('offset', $offset, PDO::PARAM_INT);
+        $statement->execute();
+
+        return $statement->fetchAll();
+    }
+
+    public function find(int $id): ?array
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT * FROM customers WHERE id = :id AND deleted_at IS NULL'
+        );
+        $statement->execute(['id' => $id]);
+        $customer = $statement->fetch();
+        return $customer === false ? null : $customer;
+    }
+
+    public function create(array $data): int
+    {
+        $statement = $this->pdo->prepare(
+            'INSERT INTO customers (first_name, last_name, email, phone, address)
+             VALUES (:first_name, :last_name, :email, :phone, :address)'
+        );
+        $statement->execute([
+            'first_name' => $data['first_name'],
+            'last_name' => $data['last_name'],
+            'email' => $data['email'] ?: null,
+            'phone' => $data['phone'] ?: null,
+            'address' => $data['address'] ?: null,
+        ]);
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    public function update(int $id, array $data): bool
+    {
+        $statement = $this->pdo->prepare(
+            'UPDATE customers
+             SET first_name = :first_name, last_name = :last_name, email = :email,
+                 phone = :phone, address = :address, updated_at = CURRENT_TIMESTAMP
+             WHERE id = :id AND deleted_at IS NULL'
+        );
+        $statement->execute([
+            'id' => $id,
+            'first_name' => $data['first_name'],
+            'last_name' => $data['last_name'],
+            'email' => $data['email'] ?: null,
+            'phone' => $data['phone'] ?: null,
+            'address' => $data['address'] ?: null,
+        ]);
+        return $statement->rowCount() > 0;
+    }
+
+    public function softDelete(int $id): bool
+    {
+        $statement = $this->pdo->prepare(
+            "UPDATE customers
+             SET deleted_at = CURRENT_TIMESTAMP, is_active = 0, updated_at = CURRENT_TIMESTAMP
+             WHERE id = :id AND deleted_at IS NULL"
+        );
+        $statement->execute(['id' => $id]);
+        return $statement->rowCount() > 0;
+    }
+
+    public function emailExists(string $email, ?int $exceptId = null): bool
+    {
+        $sql = 'SELECT COUNT(*) FROM customers WHERE email = :email AND deleted_at IS NULL';
+        $parameters = ['email' => $email];
+        if ($exceptId !== null) {
+            $sql .= ' AND id != :id';
+            $parameters['id'] = $exceptId;
+        }
+        $statement = $this->pdo->prepare($sql);
+        $statement->execute($parameters);
+        return (int) $statement->fetchColumn() > 0;
+    }
+}

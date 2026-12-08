@@ -1,0 +1,138 @@
+<?php
+
+declare(strict_types=1);
+
+require_once dirname(__DIR__) . '/models/CustomerRepository.php';
+
+final class CustomerController
+{
+    public static function index(): void
+    {
+        require_role(['vendeuse', 'admin']);
+        $repository = new CustomerRepository();
+        $search = trim((string) ($_GET['q'] ?? ''));
+        $sort = (string) ($_GET['sort'] ?? 'name');
+        $page = max(1, (int) ($_GET['page'] ?? 1));
+        $perPage = 10;
+        $total = $repository->count($search);
+        $totalPages = max(1, (int) ceil($total / $perPage));
+        $page = min($page, $totalPages);
+
+        Flight::render('customers/index', [
+            'customers' => $repository->paginate($search, $sort, $page, $perPage),
+            'search' => $search,
+            'sort' => $sort,
+            'page' => $page,
+            'totalPages' => $totalPages,
+            'total' => $total,
+        ]);
+    }
+
+    public static function show(string $id): void
+    {
+        require_role(['vendeuse', 'admin']);
+        $customer = (new CustomerRepository())->find((int) $id);
+        if ($customer === null) {
+            Flight::notFound();
+            return;
+        }
+        Flight::render('customers/show', ['customer' => $customer]);
+    }
+
+    public static function createForm(): void
+    {
+        require_role(['vendeuse', 'admin']);
+        Flight::render('customers/form', ['customer' => null, 'errors' => [], 'old' => []]);
+    }
+
+    public static function create(): void
+    {
+        require_role(['vendeuse', 'admin']);
+        if (!verify_csrf()) {
+            Flight::halt(419, 'Session expirée');
+        }
+        self::save(null);
+    }
+
+    public static function editForm(string $id): void
+    {
+        require_role(['vendeuse', 'admin']);
+        $customer = (new CustomerRepository())->find((int) $id);
+        if ($customer === null) {
+            Flight::notFound();
+            return;
+        }
+        Flight::render('customers/form', ['customer' => $customer, 'errors' => [], 'old' => $customer]);
+    }
+
+    public static function update(string $id): void
+    {
+        require_role(['vendeuse', 'admin']);
+        if (!verify_csrf()) {
+            Flight::halt(419, 'Session expirée');
+        }
+        self::save((int) $id);
+    }
+
+    private static function save(?int $id): void
+    {
+        $repository = new CustomerRepository();
+        $data = [
+            'first_name' => trim((string) ($_POST['first_name'] ?? '')),
+            'last_name' => trim((string) ($_POST['last_name'] ?? '')),
+            'email' => trim((string) ($_POST['email'] ?? '')),
+            'phone' => trim((string) ($_POST['phone'] ?? '')),
+            'address' => trim((string) ($_POST['address'] ?? '')),
+        ];
+        $errors = [];
+
+        if ($data['first_name'] === '' || mb_strlen($data['first_name']) > 100) {
+            $errors['first_name'] = 'Prénom obligatoire (100 caractères maximum).';
+        }
+        if ($data['last_name'] === '' || mb_strlen($data['last_name']) > 100) {
+            $errors['last_name'] = 'Nom obligatoire (100 caractères maximum).';
+        }
+        if ($data['email'] !== '' && !filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
+            $errors['email'] = 'Adresse e-mail invalide.';
+        } elseif ($data['email'] !== '' && $repository->emailExists($data['email'], $id)) {
+            $errors['email'] = 'Cette adresse e-mail est déjà utilisée.';
+        }
+
+        if ($errors) {
+            Flight::render('customers/form', [
+                'customer' => $id === null ? null : $repository->find($id),
+                'errors' => $errors,
+                'old' => $data,
+            ]);
+            return;
+        }
+
+        if ($id === null) {
+            $repository->create($data);
+            $_SESSION['flash'] = 'Cliente ajoutée avec succès.';
+            Flight::redirect('/customers');
+            return;
+        }
+
+        if (!$repository->update($id, $data)) {
+            Flight::notFound();
+            return;
+        }
+        $_SESSION['flash'] = 'Cliente modifiée avec succès.';
+        Flight::redirect('/customers/' . $id);
+    }
+
+    public static function delete(string $id): void
+    {
+        require_role(['vendeuse', 'admin']);
+        if (!verify_csrf()) {
+            Flight::halt(419, 'Session expirée');
+        }
+        if (!(new CustomerRepository())->softDelete((int) $id)) {
+            Flight::notFound();
+            return;
+        }
+        $_SESSION['flash'] = 'Cliente supprimée avec succès.';
+        Flight::redirect('/customers');
+    }
+}

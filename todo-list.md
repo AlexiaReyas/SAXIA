@@ -40,27 +40,27 @@
 
 ## 5. Architecture FlightPHP
 
-- [ ] Créer les dossiers `public`, `app/controllers`, `app/models`, `app/views` et `database`.
-- [ ] Configurer le point d’entrée `public/index.php`.
-- [ ] Définir les routes dans `app/routes.php`.
-- [ ] Ajouter une gestion centralisée des erreurs.
-- [ ] Prévoir une page 404 pour les routes et identifiants inexistants.
-- [ ] Vérifier les droits côté serveur sur chaque route protégée.
+- [x] Créer les dossiers `public`, `app/controllers`, `app/models`, `app/views` et `database`.
+- [x] Configurer le point d’entrée `public/index.php`.
+- [x] Définir les routes dans `app/routes.php`.
+- [x] Ajouter une gestion centralisée des erreurs.
+- [x] Prévoir une page 404 pour les routes et identifiants inexistants.
+- [x] Vérifier les droits côté serveur sur chaque route protégée — fonction `require_role()` dans `app/routes.php`.
 
 ## 6. Niveau 1 - socle
 
-- [ ] Réaliser l’inscription.
-- [ ] Hacher les mots de passe avec la fonction adaptée de PHP.
-- [ ] Réaliser la connexion et la déconnexion.
-- [ ] Gérer les quatre rôles.
-- [ ] Afficher la liste des clientes avec pagination.
-- [ ] Ajouter la recherche, le tri et les filtres sur la liste.
-- [ ] Ajouter la fiche détaillée d’une cliente.
-- [ ] Réaliser la création et la modification des clientes.
-- [ ] Valider les formulaires côté serveur.
-- [ ] Prévenir les doubles envois.
-- [ ] Ajouter une confirmation avant suppression.
-- [ ] Tester l’accès interdit à une route réservée.
+- [x] Réaliser l’inscription.
+- [x] Hacher les mots de passe avec `password_hash()` et les vérifier avec `password_verify()`.
+- [x] Réaliser la connexion et la déconnexion.
+- [x] Gérer les quatre rôles.
+- [x] Afficher la liste des clientes avec pagination.
+- [x] Ajouter la recherche, le tri et les filtres sur la liste.
+- [x] Ajouter la fiche détaillée d’une cliente.
+- [x] Réaliser la création et la modification des clientes.
+- [x] Valider les formulaires côté serveur.
+- [x] Prévenir les doubles envois avec CSRF et redirection après traitement.
+- [x] Ajouter une confirmation avant suppression.
+- [x] Tester l’accès interdit à une route réservée.
 
 ## 7. Niveau 2 - fonctions complètes
 

@@ -13,6 +13,20 @@ final class CustomerController
         $repository = new CustomerRepository();
         $search = trim((string) ($_GET['q'] ?? ''));
         $sort = (string) ($_GET['sort'] ?? 'name');
+        $direction = strtolower((string) ($_GET['direction'] ?? 'asc'));
+        if ($sort === 'name_desc') {
+            $sort = 'name';
+            $direction = 'desc';
+        } elseif ($sort === 'recent') {
+            $sort = 'created';
+            $direction = 'desc';
+        }
+        if (!in_array($sort, ['name', 'email', 'phone', 'created'], true)) {
+            $sort = 'name';
+        }
+        if (!in_array($direction, ['asc', 'desc'], true)) {
+            $direction = 'asc';
+        }
         $page = max(1, (int) ($_GET['page'] ?? 1));
         $perPage = 10;
         $total = $repository->count($search);
@@ -20,9 +34,10 @@ final class CustomerController
         $page = min($page, $totalPages);
 
         Flight::render('customers/index', [
-            'customers' => $repository->paginate($search, $sort, $page, $perPage),
+            'customers' => $repository->paginate($search, $sort, $direction, $page, $perPage),
             'search' => $search,
             'sort' => $sort,
+            'direction' => $direction,
             'page' => $page,
             'totalPages' => $totalPages,
             'total' => $total,

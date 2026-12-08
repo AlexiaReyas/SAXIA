@@ -8,9 +8,9 @@ final class CatalogRepository
 {
     private PDO $pdo;
 
-    public function __construct()
+    public function __construct(?PDO $pdo = null)
     {
-        $this->pdo = Database::connection();
+        $this->pdo = $pdo ?? Database::connection();
     }
 
     public function categories(string $search, int $limit = 10, int $offset = 0): array
@@ -149,15 +149,31 @@ final class CatalogRepository
         return $product === false ? null : $product;
     }
 
-    public function products(string $search, ?int $categoryId, string $stockFilter, int $limit, int $offset): array
+    public function products(
+        string $search,
+        ?int $categoryId,
+        string $stockFilter,
+        string $sort,
+        string $direction,
+        int $limit,
+        int $offset
+    ): array
     {
+        $allowedSorts = [
+            'name' => 'p.name',
+            'category' => 'c.name',
+            'price' => 'p.price_ariary',
+            'stock' => 'p.stock',
+        ];
+        $orderBy = $allowedSorts[$sort] ?? $allowedSorts['name'];
+        $direction = strtolower($direction) === 'desc' ? 'DESC' : 'ASC';
         $sql = 'SELECT p.*, c.name AS category_name FROM products p
                 JOIN categories c ON c.id = p.category_id
                 WHERE p.deleted_at IS NULL AND c.deleted_at IS NULL
                   AND (:search = "" OR p.name LIKE :term OR p.description LIKE :term)
                   AND (:category_id IS NULL OR p.category_id = :category_id)
                   AND (:stock_filter = "" OR (:stock_filter = "low" AND p.stock <= 5) OR (:stock_filter = "available" AND p.stock > 0) OR (:stock_filter = "empty" AND p.stock = 0))
-                ORDER BY p.name LIMIT :limit OFFSET :offset';
+                ORDER BY ' . $orderBy . ' ' . $direction . ', p.id ASC LIMIT :limit OFFSET :offset';
         $statement = $this->pdo->prepare($sql);
         $statement->bindValue('search', $search);
         $statement->bindValue('term', '%' . $search . '%');

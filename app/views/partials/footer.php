@@ -7,6 +7,21 @@
 </footer>
 <script>
     (function () {
+        document.querySelectorAll('form[data-debounce-search]').forEach(function (form) {
+            var search = form.querySelector('input[type="search"]');
+            if (!search) return;
+
+            var timer;
+            search.addEventListener('input', function () {
+                window.clearTimeout(timer);
+                timer = window.setTimeout(function () {
+                    form.requestSubmit();
+                }, 300);
+            });
+            form.addEventListener('submit', function () {
+                window.clearTimeout(timer);
+            });
+        });
         var toggle = document.getElementById('menu-toggle');
         var navigation = document.getElementById('primary-navigation');
         if (toggle && navigation) {

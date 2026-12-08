@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/models/OrderRepository.php';
+require_once dirname(__DIR__) . '/models/CatalogRepository.php';
 
 final class OrderController
 {
@@ -22,24 +23,102 @@ final class OrderController
         }
         $search = $role === 'cliente' ? '' : trim((string) ($_GET['q'] ?? ''));
         $status = (string) ($_GET['status'] ?? '');
+        $filterErrors = [];
         if ($status !== '' && !in_array($status, self::STATUSES, true)) {
+            $filterErrors['status'] = 'Choisissez un statut valide.';
             $status = '';
+        }
+        $dateFromInput = trim((string) ($_GET['date_from'] ?? ''));
+        $dateToInput = trim((string) ($_GET['date_to'] ?? ''));
+        $dateFrom = self::isValidDate($dateFromInput) ? ($dateFromInput ?: null) : null;
+        $dateTo = self::isValidDate($dateToInput) ? ($dateToInput ?: null) : null;
+        if ($dateFromInput !== '' && $dateFrom === null) {
+            $filterErrors['date_from'] = 'Saisissez une date de début valide.';
+        }
+        if ($dateToInput !== '' && $dateTo === null) {
+            $filterErrors['date_to'] = 'Saisissez une date de fin valide.';
+        }
+        if ($dateFrom !== null && $dateTo !== null && $dateFrom > $dateTo) {
+            $filterErrors['date_from'] = 'La date de début doit précéder la date de fin.';
+            $filterErrors['date_to'] = 'La date de fin doit suivre la date de début.';
+            $dateFrom = null;
+            $dateTo = null;
+        }
+
+        $categories = (new CatalogRepository())->activeCategories();
+        $rawCategoryId = trim((string) ($_GET['category'] ?? ''));
+        $validatedCategoryId = $rawCategoryId === '' ? null : filter_var($rawCategoryId, FILTER_VALIDATE_INT);
+        $categoryIds = array_map('intval', array_column($categories, 'id'));
+        if ($rawCategoryId !== '' && (
+            $validatedCategoryId === false ||
+            $validatedCategoryId === null ||
+            !in_array((int) $validatedCategoryId, $categoryIds, true)
+        )) {
+            $filterErrors['category'] = 'Choisissez une catégorie valide.';
+            $validatedCategoryId = null;
+        }
+        $categoryId = $validatedCategoryId === null ? null : (int) $validatedCategoryId;
+
+        $sort = (string) ($_GET['sort'] ?? 'date');
+        if (!in_array($sort, ['number', 'date', 'customer', 'status', 'payment', 'total'], true)) {
+            $sort = 'date';
+        }
+        $direction = strtolower((string) ($_GET['direction'] ?? 'desc'));
+        if (!in_array($direction, ['asc', 'desc'], true)) {
+            $direction = 'desc';
         }
         $repository = new OrderRepository();
         $page = max(1, (int) ($_GET['page'] ?? 1));
         $perPage = 10;
-        $total = $repository->count($search, $status, $customerId === null ? null : (int) $customerId);
+        $total = $repository->count(
+            $search,
+            $status,
+            $customerId === null ? null : (int) $customerId,
+            $dateFrom,
+            $dateTo,
+            $categoryId
+        );
         $pages = max(1, (int) ceil($total / $perPage));
         $page = min($page, $pages);
         Flight::render('orders/index', [
-            'orders' => $repository->paginate($search, $status, $perPage, ($page - 1) * $perPage, $customerId === null ? null : (int) $customerId),
+            'orders' => $repository->paginate(
+                $search,
+                $status,
+                $perPage,
+                ($page - 1) * $perPage,
+                $customerId === null ? null : (int) $customerId,
+                $dateFrom,
+                $dateTo,
+                $categoryId,
+                $sort,
+                $direction
+            ),
             'search' => $search,
             'status' => $status,
+            'dateFrom' => $dateFromInput,
+            'dateTo' => $dateToInput,
+            'categoryId' => $categoryId,
+            'categories' => $categories,
+            'filterErrors' => $filterErrors,
+            'sort' => $sort,
+            'direction' => $direction,
             'statuses' => self::STATUSES,
             'page' => $page,
             'pages' => $pages,
             'isCustomer' => $role === 'cliente',
         ]);
+    }
+
+    private static function isValidDate(string $date): bool
+    {
+        if ($date === '') {
+            return true;
+        }
+
+        $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+        $errors = DateTimeImmutable::getLastErrors();
+        return $parsed !== false && $parsed->format('Y-m-d') === $date &&
+            ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0));
     }
 
     public static function createForm(): void

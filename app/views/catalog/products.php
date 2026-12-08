@@ -3,9 +3,29 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sacs - Saxia</title><link rel="stylesheet" href="/css/saxia.css"></head>
 <body>
 <?php require APP_VIEW_PATH . '/partials/header.php'; ?>
+    <?php
+    $productSortUrl = static function (string $column) use (
+        $search,
+        $categoryId,
+        $stockFilter,
+        $sort,
+        $direction
+    ): string {
+        $nextDirection = $sort === $column && $direction === 'asc' ? 'desc' : 'asc';
+        return '/products?' . http_build_query([
+            'q' => $search,
+            'category' => $categoryId ?? '',
+            'stock' => $stockFilter,
+            'sort' => $column,
+            'direction' => $nextDirection,
+        ]);
+    };
+    ?>
     <?php if (!empty($_SESSION['flash'])): ?><p role="status"><?= htmlspecialchars($_SESSION['flash']) ?></p><?php unset($_SESSION['flash']); endif; ?>
     <h1>Sacs et stocks</h1>
-    <form method="get" action="/products">
+    <form method="get" action="/products" data-debounce-search>
+        <input type="hidden" name="sort" value="<?= htmlspecialchars($sort) ?>">
+        <input type="hidden" name="direction" value="<?= htmlspecialchars($direction) ?>">
         <label>Recherche <input type="search" name="q" value="<?= htmlspecialchars($search) ?>"></label>
         <label>Catégorie
             <select name="category"><option value="">Toutes</option>
@@ -26,8 +46,16 @@
     </form>
     <p><a href="/products/create">Ajouter un sac</a></p>
     <?php if (!$products): ?><p class="empty">Aucun sac trouvé.</p><?php else: ?>
+        <div class="table-wrap">
         <table>
-            <thead><tr><th>Photo</th><th>Nom</th><th>Catégorie</th><th>Prix (Ar)</th><th>Stock</th><th>Actions</th></tr></thead>
+            <thead><tr>
+                <th>Photo</th>
+                <th aria-sort="<?= $sort === 'name' ? ($direction === 'asc' ? 'ascending' : 'descending') : 'none' ?>"><a href="<?= htmlspecialchars($productSortUrl('name'), ENT_QUOTES, 'UTF-8') ?>">Nom <?= $sort === 'name' ? ($direction === 'asc' ? '↑' : '↓') : '↕' ?></a></th>
+                <th aria-sort="<?= $sort === 'category' ? ($direction === 'asc' ? 'ascending' : 'descending') : 'none' ?>"><a href="<?= htmlspecialchars($productSortUrl('category'), ENT_QUOTES, 'UTF-8') ?>">Catégorie <?= $sort === 'category' ? ($direction === 'asc' ? '↑' : '↓') : '↕' ?></a></th>
+                <th aria-sort="<?= $sort === 'price' ? ($direction === 'asc' ? 'ascending' : 'descending') : 'none' ?>"><a href="<?= htmlspecialchars($productSortUrl('price'), ENT_QUOTES, 'UTF-8') ?>">Prix (Ar) <?= $sort === 'price' ? ($direction === 'asc' ? '↑' : '↓') : '↕' ?></a></th>
+                <th aria-sort="<?= $sort === 'stock' ? ($direction === 'asc' ? 'ascending' : 'descending') : 'none' ?>"><a href="<?= htmlspecialchars($productSortUrl('stock'), ENT_QUOTES, 'UTF-8') ?>">Stock <?= $sort === 'stock' ? ($direction === 'asc' ? '↑' : '↓') : '↕' ?></a></th>
+                <th>Actions</th>
+            </tr></thead>
             <tbody>
             <?php foreach ($products as $product): ?>
                 <tr>
@@ -47,10 +75,18 @@
             <?php endforeach; ?>
             </tbody>
         </table>
+        </div>
     <?php endif; ?>
     <?php if ($pages > 1): ?><nav aria-label="Pagination">
         <?php for ($number = 1; $number <= $pages; $number++): ?>
-            <?php if ($number === $page): ?><strong><?= $number ?></strong><?php else: ?><a href="/products?q=<?= urlencode($search) ?>&category=<?= (int) ($categoryId ?? 0) ?>&stock=<?= urlencode($stockFilter) ?>&page=<?= $number ?>"><?= $number ?></a><?php endif; ?>
+            <?php if ($number === $page): ?><strong><?= $number ?></strong><?php else: ?><a href="/products?<?= htmlspecialchars(http_build_query([
+                'q' => $search,
+                'category' => $categoryId ?? '',
+                'stock' => $stockFilter,
+                'sort' => $sort,
+                'direction' => $direction,
+                'page' => $number,
+            ]), ENT_QUOTES, 'UTF-8') ?>"><?= $number ?></a><?php endif; ?>
         <?php endfor; ?>
     </nav><?php endif; ?>
 <?php require APP_VIEW_PATH . '/partials/footer.php'; ?>

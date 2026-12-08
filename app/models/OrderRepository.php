@@ -9,9 +9,9 @@ final class OrderRepository
 {
     private PDO $pdo;
 
-    public function __construct()
+    public function __construct(?PDO $pdo = null)
     {
-        $this->pdo = Database::connection();
+        $this->pdo = $pdo ?? Database::connection();
     }
 
     public function customers(): array
@@ -75,43 +75,118 @@ final class OrderRepository
         return $items;
     }
 
-    public function count(string $search, string $status, ?int $customerId = null): int
+    public function count(
+        string $search,
+        string $status,
+        ?int $customerId = null,
+        ?string $dateFrom = null,
+        ?string $dateTo = null,
+        ?int $categoryId = null
+    ): int
     {
+        [$where, $parameters] = $this->orderFilters(
+            $search,
+            $status,
+            $customerId,
+            $dateFrom,
+            $dateTo,
+            $categoryId
+        );
         $statement = $this->pdo->prepare(
             'SELECT COUNT(*) FROM orders o JOIN customers c ON c.id = o.customer_id
-             WHERE o.deleted_at IS NULL
-               AND (:search = "" OR c.first_name LIKE :term OR c.last_name LIKE :term OR CAST(o.id AS TEXT) LIKE :term)
-               AND (:status = "" OR o.status = :status)
-               AND (:customer_id IS NULL OR o.customer_id = :customer_id)'
+             WHERE ' . $where
         );
-        $statement->execute([
-            'search' => $search,
-            'term' => '%' . $search . '%',
-            'status' => $status,
-            'customer_id' => $customerId,
-        ]);
+        $statement->execute($parameters);
         return (int) $statement->fetchColumn();
     }
 
-    public function paginate(string $search, string $status, int $limit, int $offset, ?int $customerId = null): array
-    {
+    public function paginate(
+        string $search,
+        string $status,
+        int $limit,
+        int $offset,
+        ?int $customerId = null,
+        ?string $dateFrom = null,
+        ?string $dateTo = null,
+        ?int $categoryId = null,
+        string $sort = 'date',
+        string $direction = 'desc'
+    ): array {
+        [$where, $parameters] = $this->orderFilters(
+            $search,
+            $status,
+            $customerId,
+            $dateFrom,
+            $dateTo,
+            $categoryId
+        );
+        $allowedSorts = [
+            'number' => 'o.id',
+            'date' => 'o.created_at',
+            'customer' => 'c.last_name',
+            'status' => 'o.status',
+            'payment' => 'o.payment_status',
+            'total' => 'o.total_ariary',
+        ];
+        $orderBy = $allowedSorts[$sort] ?? $allowedSorts['date'];
+        $direction = strtolower($direction) === 'asc' ? 'ASC' : 'DESC';
         $statement = $this->pdo->prepare(
             'SELECT o.*, c.first_name, c.last_name FROM orders o
              JOIN customers c ON c.id = o.customer_id
-             WHERE o.deleted_at IS NULL
-               AND (:search = "" OR c.first_name LIKE :term OR c.last_name LIKE :term OR CAST(o.id AS TEXT) LIKE :term)
-               AND (:status = "" OR o.status = :status)
-               AND (:customer_id IS NULL OR o.customer_id = :customer_id)
-             ORDER BY o.created_at DESC, o.id DESC LIMIT :limit OFFSET :offset'
+             WHERE ' . $where . '
+             ORDER BY ' . $orderBy . ' ' . $direction . ', o.id DESC
+             LIMIT :limit OFFSET :offset'
         );
-        $statement->bindValue('search', $search);
-        $statement->bindValue('term', '%' . $search . '%');
-        $statement->bindValue('status', $status);
-        $statement->bindValue('customer_id', $customerId, $customerId === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
+        foreach ($parameters as $name => $value) {
+            $statement->bindValue($name, $value, is_int($value) ? PDO::PARAM_INT : PDO::PARAM_STR);
+        }
         $statement->bindValue('limit', $limit, PDO::PARAM_INT);
         $statement->bindValue('offset', $offset, PDO::PARAM_INT);
         $statement->execute();
         return $statement->fetchAll();
+    }
+
+    private function orderFilters(
+        string $search,
+        string $status,
+        ?int $customerId,
+        ?string $dateFrom,
+        ?string $dateTo,
+        ?int $categoryId
+    ): array {
+        $where = ['o.deleted_at IS NULL'];
+        $parameters = [];
+
+        if ($search !== '') {
+            $where[] = '(c.first_name LIKE :term OR c.last_name LIKE :term OR CAST(o.id AS TEXT) LIKE :term)';
+            $parameters['term'] = '%' . $search . '%';
+        }
+        if ($status !== '') {
+            $where[] = 'o.status = :status';
+            $parameters['status'] = $status;
+        }
+        if ($customerId !== null) {
+            $where[] = 'o.customer_id = :customer_id';
+            $parameters['customer_id'] = $customerId;
+        }
+        if ($dateFrom !== null) {
+            $where[] = 'o.created_at >= :date_from';
+            $parameters['date_from'] = $dateFrom;
+        }
+        if ($dateTo !== null) {
+            $where[] = "o.created_at < date(:date_to, '+1 day')";
+            $parameters['date_to'] = $dateTo;
+        }
+        if ($categoryId !== null) {
+            $where[] = 'EXISTS (
+                SELECT 1 FROM order_lines ol
+                JOIN products p ON p.id = ol.product_id
+                WHERE ol.order_id = o.id AND p.category_id = :category_id
+            )';
+            $parameters['category_id'] = $categoryId;
+        }
+
+        return [implode(' AND ', $where), $parameters];
     }
 
     public function find(int $id, ?int $customerId = null): ?array

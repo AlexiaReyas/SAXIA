@@ -141,17 +141,35 @@ final class CatalogController
         if (!in_array($stockFilter, ['', 'low', 'available', 'empty'], true)) {
             $stockFilter = '';
         }
+        $sort = (string) ($_GET['sort'] ?? 'name');
+        if (!in_array($sort, ['name', 'category', 'price', 'stock'], true)) {
+            $sort = 'name';
+        }
+        $direction = strtolower((string) ($_GET['direction'] ?? 'asc'));
+        if (!in_array($direction, ['asc', 'desc'], true)) {
+            $direction = 'asc';
+        }
         $page = max(1, (int) ($_GET['page'] ?? 1));
         $perPage = 10;
         $total = $repository->countProducts($search, $categoryId, $stockFilter);
         $pages = max(1, (int) ceil($total / $perPage));
         $page = min($page, $pages);
         Flight::render('catalog/products', [
-            'products' => $repository->products($search, $categoryId, $stockFilter, $perPage, ($page - 1) * $perPage),
+            'products' => $repository->products(
+                $search,
+                $categoryId,
+                $stockFilter,
+                $sort,
+                $direction,
+                $perPage,
+                ($page - 1) * $perPage
+            ),
             'categories' => $repository->activeCategories(),
             'search' => $search,
             'categoryId' => $categoryId,
             'stockFilter' => $stockFilter,
+            'sort' => $sort,
+            'direction' => $direction,
             'page' => $page,
             'pages' => $pages,
         ]);

@@ -28,14 +28,19 @@ final class CustomerRepository
         return (int) $statement->fetchColumn();
     }
 
-    public function paginate(string $search, string $sort, int $page, int $perPage): array
+    public function paginate(string $search, string $sort, string $direction, int $page, int $perPage): array
     {
         $allowedSorts = [
-            'name' => 'last_name ASC, first_name ASC',
-            'name_desc' => 'last_name DESC, first_name DESC',
-            'recent' => 'created_at DESC',
+            'name' => 'last_name',
+            'email' => 'email',
+            'phone' => 'phone',
+            'created' => 'created_at',
         ];
-        $orderBy = $allowedSorts[$sort] ?? $allowedSorts['name'];
+        $column = $allowedSorts[$sort] ?? $allowedSorts['name'];
+        $direction = strtolower($direction) === 'desc' ? 'DESC' : 'ASC';
+        $orderBy = $sort === 'name'
+            ? "last_name {$direction}, first_name {$direction}"
+            : "{$column} {$direction}";
         $offset = ($page - 1) * $perPage;
         $parameters = [];
         $where = 'deleted_at IS NULL';
@@ -46,7 +51,7 @@ final class CustomerRepository
         }
 
         $statement = $this->pdo->prepare(
-            "SELECT * FROM customers WHERE {$where} ORDER BY {$orderBy} LIMIT :limit OFFSET :offset"
+            "SELECT * FROM customers WHERE {$where} ORDER BY {$orderBy}, id ASC LIMIT :limit OFFSET :offset"
         );
         foreach ($parameters as $name => $value) {
             $statement->bindValue($name, $value);

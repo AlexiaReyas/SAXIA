@@ -7,21 +7,26 @@
 <link rel="stylesheet" href="/css/saxia.css"></head>
 <body>
 <?php require APP_VIEW_PATH . '/partials/header.php'; ?>
+    <?php
+    $customerSortUrl = static function (string $column) use ($search, $sort, $direction): string {
+        $nextDirection = $sort === $column && $direction === 'asc' ? 'desc' : 'asc';
+        return '/customers?' . http_build_query([
+            'q' => $search,
+            'sort' => $column,
+            'direction' => $nextDirection,
+        ]);
+    };
+    ?>
     <?php if (!empty($_SESSION['flash'])): ?>
         <p role="status"><?= htmlspecialchars($_SESSION['flash']) ?></p>
         <?php unset($_SESSION['flash']); ?>
     <?php endif; ?>
     <h1>Clientes (<?= $total ?>)</h1>
-    <form method="get" action="/customers">
+    <form method="get" action="/customers" data-debounce-search>
+        <input type="hidden" name="sort" value="<?= htmlspecialchars($sort) ?>">
+        <input type="hidden" name="direction" value="<?= htmlspecialchars($direction) ?>">
         <label>Recherche
             <input type="search" name="q" value="<?= htmlspecialchars($search) ?>">
-        </label>
-        <label>Tri
-            <select name="sort">
-                <option value="name" <?= $sort === 'name' ? 'selected' : '' ?>>Nom A-Z</option>
-                <option value="name_desc" <?= $sort === 'name_desc' ? 'selected' : '' ?>>Nom Z-A</option>
-                <option value="recent" <?= $sort === 'recent' ? 'selected' : '' ?>>Plus récent</option>
-            </select>
         </label>
         <button type="submit">Appliquer</button>
     </form>
@@ -29,9 +34,21 @@
     <?php if (!$customers): ?>
         <p class="empty">Aucune cliente trouvée.</p>
     <?php else: ?>
+        <div class="table-wrap">
         <table>
             <thead>
-                <tr><th>Nom</th><th>E-mail</th><th>Téléphone</th><th>Actions</th></tr>
+                <tr>
+                    <th aria-sort="<?= $sort === 'name' ? ($direction === 'asc' ? 'ascending' : 'descending') : 'none' ?>">
+                        <a href="<?= htmlspecialchars($customerSortUrl('name'), ENT_QUOTES, 'UTF-8') ?>">Nom <?= $sort === 'name' ? ($direction === 'asc' ? '↑' : '↓') : '↕' ?></a>
+                    </th>
+                    <th aria-sort="<?= $sort === 'email' ? ($direction === 'asc' ? 'ascending' : 'descending') : 'none' ?>">
+                        <a href="<?= htmlspecialchars($customerSortUrl('email'), ENT_QUOTES, 'UTF-8') ?>">E-mail <?= $sort === 'email' ? ($direction === 'asc' ? '↑' : '↓') : '↕' ?></a>
+                    </th>
+                    <th aria-sort="<?= $sort === 'phone' ? ($direction === 'asc' ? 'ascending' : 'descending') : 'none' ?>">
+                        <a href="<?= htmlspecialchars($customerSortUrl('phone'), ENT_QUOTES, 'UTF-8') ?>">Téléphone <?= $sort === 'phone' ? ($direction === 'asc' ? '↑' : '↓') : '↕' ?></a>
+                    </th>
+                    <th>Actions</th>
+                </tr>
             </thead>
             <tbody>
             <?php foreach ($customers as $customer): ?>
@@ -47,6 +64,7 @@
             <?php endforeach; ?>
             </tbody>
         </table>
+        </div>
     <?php endif; ?>
     <?php if ($totalPages > 1): ?>
         <nav aria-label="Pagination">
@@ -54,7 +72,12 @@
                 <?php if ($number === $page): ?>
                     <strong><?= $number ?></strong>
                 <?php else: ?>
-                    <a href="/customers?q=<?= urlencode($search) ?>&sort=<?= urlencode($sort) ?>&page=<?= $number ?>"><?= $number ?></a>
+                    <a href="/customers?<?= htmlspecialchars(http_build_query([
+                        'q' => $search,
+                        'sort' => $sort,
+                        'direction' => $direction,
+                        'page' => $number,
+                    ]), ENT_QUOTES, 'UTF-8') ?>"><?= $number ?></a>
                 <?php endif; ?>
             <?php endfor; ?>
         </nav>

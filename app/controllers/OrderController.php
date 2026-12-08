@@ -30,8 +30,8 @@ final class OrderController
         }
         $dateFromInput = trim((string) ($_GET['date_from'] ?? ''));
         $dateToInput = trim((string) ($_GET['date_to'] ?? ''));
-        $dateFrom = self::isValidDate($dateFromInput) ? ($dateFromInput ?: null) : null;
-        $dateTo = self::isValidDate($dateToInput) ? ($dateToInput ?: null) : null;
+        $dateFrom = is_valid_iso_date($dateFromInput) ? ($dateFromInput ?: null) : null;
+        $dateTo = is_valid_iso_date($dateToInput) ? ($dateToInput ?: null) : null;
         if ($dateFromInput !== '' && $dateFrom === null) {
             $filterErrors['date_from'] = 'Saisissez une date de début valide.';
         }
@@ -107,18 +107,6 @@ final class OrderController
             'pages' => $pages,
             'isCustomer' => $role === 'cliente',
         ]);
-    }
-
-    private static function isValidDate(string $date): bool
-    {
-        if ($date === '') {
-            return true;
-        }
-
-        $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
-        $errors = DateTimeImmutable::getLastErrors();
-        return $parsed !== false && $parsed->format('Y-m-d') === $date &&
-            ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0));
     }
 
     public static function createForm(): void

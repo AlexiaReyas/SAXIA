@@ -147,3 +147,4 @@
 .profile-form button { justify-self: start; margin-top: 8px; }
 .profile-form .form-error { margin: 0; }
 @media (max-width: 680px) { .profile-layout { grid-template-columns: 1fr; } }
+.chart-wrap { width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }

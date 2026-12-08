@@ -27,6 +27,18 @@ function verify_csrf(): bool
         hash_equals($_SESSION['csrf_token'], $submitted);
 }
 
+function is_valid_iso_date(string $value): bool
+{
+    if ($value === '') {
+        return true;
+    }
+
+    $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+    $errors = DateTimeImmutable::getLastErrors();
+    return $date !== false && $date->format('Y-m-d') === $value &&
+        ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0));
+}
+
 function require_role(array $roles): void
 {
     $role = $_SESSION['role'] ?? null;

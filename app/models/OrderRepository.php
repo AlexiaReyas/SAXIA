@@ -100,6 +100,49 @@ final class OrderRepository
         return (int) $statement->fetchColumn();
     }
 
+    public function periodMetrics(string $dateFrom, string $dateTo): array
+    {
+        [$where, $parameters] = $this->orderFilters('', '', null, $dateFrom, $dateTo, null);
+        $statement = $this->pdo->prepare(
+            'SELECT COUNT(*) AS order_count,
+                    COALESCE(SUM(CASE
+                        WHEN o.status != \'annule\' AND o.payment_status = \'paye\' THEN o.total_ariary
+                        ELSE 0
+                    END), 0) AS revenue
+             FROM orders o JOIN customers c ON c.id = o.customer_id WHERE ' . $where
+        );
+        $statement->execute($parameters);
+        $metrics = $statement->fetch();
+        return [
+            'order_count' => (int) $metrics['order_count'],
+            'revenue' => (int) $metrics['revenue'],
+        ];
+    }
+
+    public function salesByPeriod(string $dateFrom, string $dateTo, string $grain): array
+    {
+        $bucketExpressions = [
+            'day' => 'date(o.created_at)',
+            'week' => "date(o.created_at, '-' || ((CAST(strftime('%w', o.created_at) AS INTEGER) + 6) % 7) || ' days')",
+            'month' => "strftime('%Y-%m', o.created_at)",
+        ];
+        $bucketExpression = $bucketExpressions[$grain] ?? $bucketExpressions['month'];
+        [$where, $parameters] = $this->orderFilters('', '', null, $dateFrom, $dateTo, null);
+        $statement = $this->pdo->prepare(
+            'SELECT ' . $bucketExpression . ' AS bucket,
+                    COALESCE(SUM(o.total_ariary), 0) AS revenue
+             FROM orders o JOIN customers c ON c.id = o.customer_id
+             WHERE ' . $where . " AND o.status != 'annule' AND o.payment_status = 'paye'
+             GROUP BY bucket ORDER BY bucket"
+        );
+        $statement->execute($parameters);
+        $sales = [];
+        foreach ($statement->fetchAll() as $row) {
+            $sales[$row['bucket']] = (int) $row['revenue'];
+        }
+        return $sales;
+    }
+
     public function paginate(
         string $search,
         string $status,

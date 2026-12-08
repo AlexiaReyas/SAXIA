@@ -4,27 +4,54 @@
 <body>
 <?php require APP_VIEW_PATH . '/partials/header.php'; ?>
     <h1>Tableau de bord</h1>
-    <section aria-label="Indicateurs">
-        <article><h2>Clientes</h2><p><?= $stats['customers'] ?></p></article>
-        <article><h2>Sacs actifs</h2><p><?= $stats['products'] ?></p></article>
-        <article><h2>Stocks bas (≤ 5)</h2><p><?= $stats['low_stock'] ?></p></article>
-        <article><h2>Commandes en attente</h2><p><?= $stats['pending_orders'] ?></p></article>
-        <article><h2>Paiements enregistrés</h2><p><?= number_format($stats['revenue'], 0, ',', ' ') ?> Ar</p></article>
+    <form method="get" action="/dashboard">
+        <label>Période
+            <select name="period">
+                <option value="7d" <?= $period === '7d' ? 'selected' : '' ?>>7 derniers jours</option>
+                <option value="30d" <?= $period === '30d' ? 'selected' : '' ?>>30 derniers jours</option>
+                <option value="6m" <?= $period === '6m' ? 'selected' : '' ?>>6 derniers mois</option>
+                <option value="custom" <?= $period === 'custom' ? 'selected' : '' ?>>Personnalisée</option>
+            </select>
+        </label>
+        <label>Du <input type="date" name="date_from" value="<?= htmlspecialchars($dateFrom) ?>"></label>
+        <label>Au <input type="date" name="date_to" value="<?= htmlspecialchars($dateTo) ?>"></label>
+        <button type="submit">Afficher</button>
+    </form>
+    <p class="form-hint"><?= htmlspecialchars($periodLabel) ?> · du <?= htmlspecialchars($dateFrom) ?> au <?= htmlspecialchars($dateTo) ?></p>
+    <section class="stat-grid" aria-label="Indicateurs">
+        <article class="stat-card"><h2>Clientes</h2><p><?= $stats['customers'] ?></p></article>
+        <article class="stat-card"><h2>Sacs actifs</h2><p><?= $stats['products'] ?></p></article>
+        <article class="stat-card"><h2>Stocks bas (≤ 5)</h2><p><?= $stats['low_stock'] ?></p></article>
+        <article class="stat-card"><h2>Commandes en attente</h2><p><?= $stats['pending_orders'] ?></p></article>
+        <article class="stat-card"><h2>Commandes du jour</h2><p><?= $stats['today_orders'] ?></p></article>
+        <article class="stat-card"><h2>Commandes sur la période</h2><p><?= $stats['period_orders'] ?></p></article>
+        <article class="stat-card"><h2>Chiffre d’affaires sur la période</h2><p><?= number_format($stats['revenue'], 0, ',', ' ') ?> Ar</p></article>
     </section>
-    <h2>Montant des commandes par mois</h2>
-    <?php $maximum = max(1, ...array_column($months, 'value')); ?>
-    <svg viewBox="0 0 600 260" role="img" aria-labelledby="chart-title chart-desc">
-        <title id="chart-title">Montant des commandes par mois</title>
-        <desc id="chart-desc">Barres représentant les montants des six derniers mois en ariary.</desc>
-        <?php foreach ($months as $index => $month): ?>
-            <?php $height = (int) round(($month['value'] / $maximum) * 180); $x = 35 + ($index * 92); $y = 210 - $height; ?>
-            <rect x="<?= $x ?>" y="<?= $y ?>" width="52" height="<?= max(2, $height) ?>" fill="#7A003C"></rect>
-            <text x="<?= $x + 26 ?>" y="232" text-anchor="middle" font-size="12"><?= htmlspecialchars($month['label']) ?></text>
-            <text x="<?= $x + 26 ?>" y="<?= max(18, $y - 6) ?>" text-anchor="middle" font-size="10"><?= number_format($month['value'], 0, ',', ' ') ?></text>
+    <h2>Ventes payées · <?= htmlspecialchars($periodLabel) ?></h2>
+    <?php
+    $maximum = max(1, ...array_column($sales, 'value'));
+    $slotCount = max(1, count($sales));
+    $slotWidth = (int) floor(($chartWidth - 40) / $slotCount);
+    $barWidth = min(34, max(10, $slotWidth - 10));
+    ?>
+    <div class="chart-wrap" role="region" aria-label="Graphique des ventes payées, défilement horizontal possible" tabindex="0">
+    <svg class="dashboard-chart" viewBox="0 0 <?= (int) $chartWidth ?> 260" style="width: <?= (int) $chartWidth ?>px; max-width: none;" role="img" aria-labelledby="chart-title chart-desc">
+        <title id="chart-title">Ventes payées sur <?= htmlspecialchars($periodLabel) ?></title>
+        <desc id="chart-desc">Barres du chiffre d’affaires payé, hors commandes annulées, du <?= htmlspecialchars($dateFrom) ?> au <?= htmlspecialchars($dateTo) ?>.</desc>
+        <?php foreach ($sales as $index => $sale): ?>
+            <?php
+            $height = (int) round(($sale['value'] / $maximum) * 180);
+            $x = 20 + ($index * $slotWidth) + (int) floor(($slotWidth - $barWidth) / 2);
+            $y = 210 - $height;
+            ?>
+            <rect x="<?= $x ?>" y="<?= $y ?>" width="<?= $barWidth ?>" height="<?= max(2, $height) ?>"></rect>
+            <text x="<?= $x + (int) floor($barWidth / 2) ?>" y="232" text-anchor="middle" font-size="11"><?= htmlspecialchars($sale['label']) ?></text>
+            <text x="<?= $x + (int) floor($barWidth / 2) ?>" y="<?= max(18, $y - 6) ?>" text-anchor="middle" font-size="10"><?= number_format($sale['value'], 0, ',', ' ') ?></text>
         <?php endforeach; ?>
-        <line x1="20" y1="210" x2="580" y2="210" stroke="#5F5961"></line>
+        <line x1="20" y1="210" x2="<?= $chartWidth - 20 ?>" y2="210"></line>
     </svg>
-    <p>Les montants sont calculés depuis les commandes non annulées. Les paiements enregistrés sont affichés séparément.</p>
+    </div>
+    <p class="form-hint">Le compteur de commandes inclut les commandes annulées. Le chiffre d’affaires et le graphique ne comptent que les commandes payées et non annulées.</p>
 <?php require APP_VIEW_PATH . '/partials/footer.php'; ?>
 </body>
 </html>

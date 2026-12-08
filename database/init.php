@@ -7,6 +7,75 @@ $databaseFile = $databaseDirectory . '/saxia.sqlite';
 $schemaFile = $databaseDirectory . '/schema.sql';
 $seedFile = $databaseDirectory . '/seed.sql';
 
+function hasLegacyCustomerEmailUniqueIndex(PDO $pdo): bool
+{
+    $indexes = $pdo->query("PRAGMA index_list('customers')")->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($indexes as $index) {
+        if ((int) $index['unique'] !== 1 || (int) ($index['partial'] ?? 0) === 1) {
+            continue;
+        }
+
+        $indexName = str_replace('"', '""', (string) $index['name']);
+        $columns = $pdo->query('PRAGMA index_info("' . $indexName . '")')->fetchAll(PDO::FETCH_COLUMN, 2);
+        if ($columns === ['email']) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+function migrateCustomerEmailUniqueness(PDO $pdo): void
+{
+    if (!hasLegacyCustomerEmailUniqueIndex($pdo)) {
+        return;
+    }
+
+    $pdo->exec('PRAGMA foreign_keys = OFF');
+    try {
+        $pdo->beginTransaction();
+        $pdo->exec(
+            'CREATE TABLE customers_new (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                first_name TEXT NOT NULL,
+                last_name TEXT NOT NULL,
+                email TEXT,
+                phone TEXT,
+                address TEXT,
+                is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                deleted_at TEXT
+            )'
+        );
+        $pdo->exec(
+            'INSERT INTO customers_new (
+                id, first_name, last_name, email, phone, address,
+                is_active, created_at, updated_at, deleted_at
+            )
+            SELECT id, first_name, last_name, email, phone, address,
+                   is_active, created_at, updated_at, deleted_at
+            FROM customers'
+        );
+        $pdo->exec('DROP TABLE customers');
+        $pdo->exec('ALTER TABLE customers_new RENAME TO customers');
+        $pdo->exec('CREATE INDEX IF NOT EXISTS idx_customers_name ON customers(last_name, first_name)');
+        $pdo->exec(
+            'CREATE UNIQUE INDEX IF NOT EXISTS idx_customers_email_active
+             ON customers(email)
+             WHERE email IS NOT NULL AND deleted_at IS NULL'
+        );
+        $pdo->commit();
+    } catch (Throwable $exception) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $exception;
+    } finally {
+        $pdo->exec('PRAGMA foreign_keys = ON');
+    }
+}
+
 foreach ([$schemaFile, $seedFile] as $file) {
     if (!is_readable($file)) {
         fwrite(STDERR, "Fichier SQL introuvable : {$file}" . PHP_EOL);
@@ -19,6 +88,12 @@ try {
     $pdo = new PDO('sqlite:' . $databaseFile);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $pdo->exec(file_get_contents($schemaFile));
+    migrateCustomerEmailUniqueness($pdo);
+    $pdo->exec(
+        'CREATE UNIQUE INDEX IF NOT EXISTS idx_customers_email_active
+         ON customers(email)
+         WHERE email IS NOT NULL AND deleted_at IS NULL'
+    );
     $productColumns = $pdo->query('PRAGMA table_info(products)')->fetchAll(PDO::FETCH_COLUMN, 1);
     if (!in_array('image_path', $productColumns, true)) {
         $pdo->exec('ALTER TABLE products ADD COLUMN image_path TEXT');

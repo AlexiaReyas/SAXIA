@@ -8,9 +8,9 @@ final class CustomerRepository
 {
     private PDO $pdo;
 
-    public function __construct()
+    public function __construct(?PDO $pdo = null)
     {
-        $this->pdo = Database::connection();
+        $this->pdo = $pdo ?? Database::connection();
     }
 
     public function count(string $search = ''): int

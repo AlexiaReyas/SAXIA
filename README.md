@@ -60,7 +60,7 @@ Saxia vend ses sacs d'abord via une page Facebook. Les commandes arrivent par me
 **Niveau 1, socle**
 - Inscription (crée un compte Cliente), connexion, déconnexion
 - Quatre rôles : Visiteur, Cliente, Vendeuse, Admin
-- Gestion des clientes par la vendeuse : liste paginée, détail, création, modification, suppression avec confirmation
+- Gestion des clientes par la vendeuse : liste paginée, détail, création et modification; suppression définitive réservée à l’admin, avec confirmation et contrôle des dépendances
 
 **Niveau 2, complet** *(à cocher selon l'avancement)*
 - [x] Catalogue public, gestion des sacs, des catégories et des stocks
@@ -192,7 +192,7 @@ Le schéma complet (attributs, types, clés, contraintes) est dans `docs/` et da
 - **Paiement :** aucune API Mobile Money n’est intégrée. Le bouton de paiement est une simulation pédagogique, sans contact opérateur ni transfert d’argent. En production, seule une confirmation fiable du paiement permettra à la vendeuse de passer la commande en préparation; cette règle est vérifiée côté serveur.
 - **Stock réservé :** le stock est réservé à la validation de la commande. L’annulation d’une commande non livrée restitue les quantités. Une commande non payée peut donc rester en attente jusqu’à son annulation; l’expiration automatique n’est pas incluse.
 - **Photos :** type MIME réel vérifié avec `fileinfo` et `getimagesize()`, taille contrôlée côté serveur, nom cryptographiquement aléatoire et chemin relatif enregistré en base. Le navigateur ne décide ni du type ni du nom du fichier.
-- **Suppression :** les clientes, produits et catégories sont désactivés/logiquement supprimés afin de préserver l’intégrité des commandes et leurs lignes.
+- **Suppression :** la vendeuse peut gérer les clientes, sacs et catégories, mais seule l’admin peut les supprimer définitivement. Une cliente ayant un compte ou une commande, un sac présent dans une ligne de commande, ou une catégorie contenant des sacs ne peut pas être supprimé. Ces règles préservent les comptes et l’historique commercial; les suppressions logiques déjà présentes restent utilisées par les parcours qui les exigent.
 - **Données de démonstration :** `seed.sql` contient des sacs fictifs, pas les vrais modèles de la boutique.
 - **Hébergement :** non choisi pour l'instant, l'application tourne en local.
 - **Droits des rôles :** les contrôles sont côté serveur; le test complet de chaque rôle et de l’isolation cliente reste à effectuer.

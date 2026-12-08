@@ -158,6 +158,22 @@ final class CustomerRepository
         return $statement->rowCount() > 0;
     }
 
+    public function permanentlyDelete(int $id): string
+    {
+        $statement = $this->pdo->prepare(
+            'DELETE FROM customers
+             WHERE id = :id AND deleted_at IS NULL
+               AND NOT EXISTS (SELECT 1 FROM orders WHERE customer_id = customers.id)
+               AND NOT EXISTS (SELECT 1 FROM users WHERE customer_id = customers.id)'
+        );
+        $statement->execute(['id' => $id]);
+        if ($statement->rowCount() > 0) {
+            return 'deleted';
+        }
+
+        return $this->find($id) === null ? 'not_found' : 'in_use';
+    }
+
     public function emailExists(string $email, ?int $exceptId = null): bool
     {
         $sql = 'SELECT COUNT(*) FROM customers WHERE email = :email AND deleted_at IS NULL';

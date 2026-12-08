@@ -120,16 +120,22 @@ final class CatalogController
 
     public static function deleteCategory(string $id): void
     {
-        require_role(['vendeuse', 'admin']);
+        require_role(['admin']);
         if (!verify_csrf()) {
             Flight::halt(419, 'Session expirée');
         }
-        if (!(new CatalogRepository())->deactivateCategory((int) $id)) {
+        $result = (new CatalogRepository())->permanentlyDeleteCategory((int) $id);
+        if ($result === 'not_found') {
             Flight::notFound();
             return;
         }
-        AuditLogger::record('category.deactivated', 'category', (int) $id);
-        $_SESSION['flash'] = 'Catégorie désactivée.';
+        if ($result === 'in_use') {
+            $_SESSION['flash'] = 'Suppression refusée : la catégorie contient encore des sacs.';
+            Flight::redirect('/categories');
+            return;
+        }
+        AuditLogger::record('category.permanently_deleted', 'category', (int) $id);
+        $_SESSION['flash'] = 'Catégorie supprimée définitivement.';
         Flight::redirect('/categories');
     }
 
@@ -336,16 +342,31 @@ final class CatalogController
 
     public static function deleteProduct(string $id): void
     {
-        require_role(['vendeuse', 'admin']);
+        require_role(['admin']);
         if (!verify_csrf()) {
             Flight::halt(419, 'Session expirée');
         }
-        if (!(new CatalogRepository())->deactivateProduct((int) $id)) {
+        $repository = new CatalogRepository();
+        $product = $repository->product((int) $id);
+        if ($product === null) {
             Flight::notFound();
             return;
         }
-        AuditLogger::record('product.deactivated', 'product', (int) $id);
-        $_SESSION['flash'] = 'Sac retiré du catalogue.';
+        $result = $repository->permanentlyDeleteProduct((int) $id);
+        if ($result === 'in_use') {
+            $_SESSION['flash'] = 'Suppression refusée : ce sac figure dans une ou plusieurs commandes.';
+            Flight::redirect('/products');
+            return;
+        }
+        if ($result === 'not_found') {
+            Flight::notFound();
+            return;
+        }
+        if (!empty($product['image_path'])) {
+            self::removeProductImage((string) $product['image_path']);
+        }
+        AuditLogger::record('product.permanently_deleted', 'product', (int) $id);
+        $_SESSION['flash'] = 'Sac supprimé définitivement.';
         Flight::redirect('/products');
     }
 }

@@ -27,10 +27,12 @@
                     <td><?= (int) $category['product_count'] ?></td>
                     <td>
                         <a href="/categories/<?= (int) $category['id'] ?>/edit">Modifier</a>
-                        <form method="post" action="/categories/<?= (int) $category['id'] ?>/delete" onsubmit="return confirm('Désactiver cette catégorie ?');">
-                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
-                            <button type="submit">Désactiver</button>
-                        </form>
+                        <?php if (($_SESSION['role'] ?? '') === 'admin'): ?>
+                            <form method="post" action="/categories/<?= (int) $category['id'] ?>/delete" onsubmit="return confirm('Supprimer définitivement cette catégorie ? La suppression sera refusée si elle contient des sacs.');">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
+                                <button type="submit">Supprimer définitivement</button>
+                            </form>
+                        <?php endif; ?>
                     </td>
                 </tr>
             <?php endforeach; ?>

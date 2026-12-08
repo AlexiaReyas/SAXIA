@@ -57,11 +57,13 @@
         <?php if ($orders): ?><a class="button button-secondary" href="/orders/create?customer_id=<?= (int) $customer['id'] ?>">Créer une commande</a><?php endif; ?>
         <a href="/customers">Retour à la liste</a>
     </p>
-    <form method="post" action="/customers/<?= (int) $customer['id'] ?>/delete"
-          onsubmit="return confirm('Supprimer cette cliente ? Cette action peut être annulée par l’administrateur.');">
-        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
-        <button type="submit">Supprimer</button>
-    </form>
+    <?php if (($_SESSION['role'] ?? '') === 'admin'): ?>
+        <form method="post" action="/customers/<?= (int) $customer['id'] ?>/delete"
+              onsubmit="return confirm('Supprimer définitivement cette cliente ? La suppression sera refusée si elle a des commandes ou un compte associé.');">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
+            <button type="submit">Supprimer définitivement</button>
+        </form>
+    <?php endif; ?>
 <?php require APP_VIEW_PATH . '/partials/footer.php'; ?>
 </body>
 </html>

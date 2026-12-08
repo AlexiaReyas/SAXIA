@@ -142,16 +142,22 @@ final class CustomerController
 
     public static function delete(string $id): void
     {
-        require_role(['vendeuse', 'admin']);
+        require_role(['admin']);
         if (!verify_csrf()) {
             Flight::halt(419, 'Session expirée');
         }
-        if (!(new CustomerRepository())->softDelete((int) $id)) {
+        $result = (new CustomerRepository())->permanentlyDelete((int) $id);
+        if ($result === 'not_found') {
             Flight::notFound();
             return;
         }
-        AuditLogger::record('customer.deleted', 'customer', (int) $id);
-        $_SESSION['flash'] = 'Cliente supprimée avec succès.';
+        if ($result === 'in_use') {
+            $_SESSION['flash'] = 'Suppression refusée : cette cliente possède des commandes ou un compte associé.';
+            Flight::redirect('/customers/' . (int) $id);
+            return;
+        }
+        AuditLogger::record('customer.permanently_deleted', 'customer', (int) $id);
+        $_SESSION['flash'] = 'Cliente supprimée définitivement.';
         Flight::redirect('/customers');
     }
 }

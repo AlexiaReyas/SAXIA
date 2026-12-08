@@ -72,10 +72,12 @@
                     <td><?= (int) $product['stock'] ?></td>
                     <td>
                         <a href="/products/<?= (int) $product['id'] ?>/edit">Modifier</a>
-                        <form method="post" action="/products/<?= (int) $product['id'] ?>/delete" onsubmit="return confirm('Retirer ce sac du catalogue ?');">
-                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
-                            <button type="submit">Retirer</button>
-                        </form>
+                        <?php if (($_SESSION['role'] ?? '') === 'admin'): ?>
+                            <form method="post" action="/products/<?= (int) $product['id'] ?>/delete" onsubmit="return confirm('Supprimer définitivement ce sac ? La suppression sera refusée s’il figure dans une commande.');">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
+                                <button type="submit">Supprimer définitivement</button>
+                            </form>
+                        <?php endif; ?>
                     </td>
                 </tr>
             <?php endforeach; ?>

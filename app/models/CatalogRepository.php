@@ -92,6 +92,21 @@ final class CatalogRepository
         }
     }
 
+    public function permanentlyDeleteCategory(int $id): string
+    {
+        $statement = $this->pdo->prepare(
+            'DELETE FROM categories
+             WHERE id = :id AND deleted_at IS NULL
+               AND NOT EXISTS (SELECT 1 FROM products WHERE category_id = categories.id)'
+        );
+        $statement->execute(['id' => $id]);
+        if ($statement->rowCount() > 0) {
+            return 'deleted';
+        }
+
+        return $this->category($id) === null ? 'not_found' : 'in_use';
+    }
+
     public function activeCategories(): array
     {
         return $this->pdo->query(
@@ -242,5 +257,20 @@ final class CatalogRepository
         );
         $statement->execute(['id' => $id]);
         return $statement->rowCount() > 0;
+    }
+
+    public function permanentlyDeleteProduct(int $id): string
+    {
+        $statement = $this->pdo->prepare(
+            'DELETE FROM products
+             WHERE id = :id AND deleted_at IS NULL
+               AND NOT EXISTS (SELECT 1 FROM order_lines WHERE product_id = products.id)'
+        );
+        $statement->execute(['id' => $id]);
+        if ($statement->rowCount() > 0) {
+            return 'deleted';
+        }
+
+        return $this->product($id) === null ? 'not_found' : 'in_use';
     }
 }

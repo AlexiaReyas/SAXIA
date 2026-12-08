@@ -52,6 +52,7 @@ Saxia vend ses sacs d'abord via une page Facebook. Les commandes arrivent par me
 | Gérer les sacs, les types et les stocks | non | non | oui | oui |
 | Voir le tableau de bord | non | non | oui | oui |
 | Gérer les comptes et les droits | non | non | non | oui |
+| Supprimer définitivement clientes, sacs ou catégories | non | non | non | oui |
 
 > Règle importante : une cliente ne voit **que ses propres données**. Les droits sont vérifiés côté serveur sur chaque route, pas seulement en cachant les boutons. Test prévu : changer l'identifiant dans l'adresse pour tenter d'ouvrir la commande d'une autre cliente.
 
@@ -82,16 +83,16 @@ Saxia vend ses sacs d'abord via une page Facebook. Les commandes arrivent par me
 
 ### Prérequis
 
-- PHP 8.1 ou plus
+- PHP 8.2 ou plus
 - Composer
-- Extension `pdo_sqlite` activée (PowerShell : `php -m | Select-String pdo_sqlite`)
+- Extensions `pdo_sqlite`, `mbstring` et `fileinfo` activées (PowerShell : `php -m | Select-String 'pdo_sqlite|mbstring|fileinfo'`)
 
 ### Étapes
 
 ```bash
 # 1. Récupérer le projet
-git clone <adresse-du-depot>
-cd saxia
+git clone https://github.com/AlexiaReyas/SAXIA.git
+cd SAXIA
 
 # 2. Installer les dépendances
 composer install
@@ -148,12 +149,15 @@ saxia/
 ```
 
 Lancer `php database/verify.php` pour vérifier la connexion PDO et les principales données de démonstration.
+Lancer `php tests/demo-scenario.php` pour rejouer les principaux parcours sur une base SQLite en mémoire; le script ne modifie pas `database/saxia.sqlite` et affiche un résultat pour chaque étape.
 
 ## Écrans et parcours
 
 Chaque écran a sa route FlightPHP, sans prototype monopage : `/` (accueil), `/catalog` et `/catalog/{id}`, `/customers` et `/customers/{id}`, `/products`, `/orders` et `/orders/{id}`, `/cart`, `/profile` et `/dashboard`. Les routes de gestion et de commande vérifient le rôle côté serveur.
 
 Pour une cliente, le parcours est : choisir un sac → ajouter au panier → valider la commande → effectuer une simulation de paiement → suivre la commande. Le stock est réservé lors de la validation, pas lors de l’ajout au panier.
+
+**Lignes de commande :** après la création, les sacs, quantités et prix unitaires ne sont pas modifiables. Le prix unitaire est enregistré dans la ligne au moment de la commande afin de préserver l’historique, même si le prix du sac change ensuite. Une commande non livrée peut être annulée puis recréée pour corriger une erreur; les lignes livrées ou annulées restent conservées.
 
 ## Modèle de données
 
@@ -175,7 +179,7 @@ Le schéma complet (attributs, types, clés, contraintes) est dans `docs/` et da
 - [x] Dépôt Git avec ce README
 - [x] Script SQL du schéma et jeu de données de démonstration (`database/`)
 - [x] Maquettes interactives, charte graphique et protocole de test (`docs/maquettes/`, `docs/charte-graphique.md`)
-- [ ] Application fonctionnelle
+- [x] Application fonctionnelle (scénario automatisé vérifié par `php tests/demo-scenario.php`)
 - [x] Note de recherche (`docs/note-de-recherche.md`)
 
 ## Démonstration prévue
@@ -192,7 +196,7 @@ Le schéma complet (attributs, types, clés, contraintes) est dans `docs/` et da
 - **Paiement :** aucune API Mobile Money n’est intégrée. Le bouton de paiement est une simulation pédagogique, sans contact opérateur ni transfert d’argent. En production, seule une confirmation fiable du paiement permettra à la vendeuse de passer la commande en préparation; cette règle est vérifiée côté serveur.
 - **Stock réservé :** le stock est réservé à la validation de la commande. L’annulation d’une commande non livrée restitue les quantités. Une commande non payée peut donc rester en attente jusqu’à son annulation; l’expiration automatique n’est pas incluse.
 - **Photos :** type MIME réel vérifié avec `fileinfo` et `getimagesize()`, taille contrôlée côté serveur, nom cryptographiquement aléatoire et chemin relatif enregistré en base. Le navigateur ne décide ni du type ni du nom du fichier.
-- **Suppression :** la vendeuse peut gérer les clientes, sacs et catégories, mais seule l’admin peut les supprimer définitivement. Une cliente ayant un compte ou une commande, un sac présent dans une ligne de commande, ou une catégorie contenant des sacs ne peut pas être supprimé. Ces règles préservent les comptes et l’historique commercial; les suppressions logiques déjà présentes restent utilisées par les parcours qui les exigent.
+- **Suppression :** la vendeuse peut gérer les clientes, sacs et catégories, mais seule l’admin peut les supprimer définitivement. Une cliente ayant un compte ou une commande, un sac présent dans une ligne de commande, ou une catégorie contenant des sacs ne peut pas être supprimé. Ces règles préservent les comptes et l’historique commercial; les lignes déjà archivées par `deleted_at` restent exclues des listes.
 - **Données de démonstration :** `seed.sql` contient des sacs fictifs, pas les vrais modèles de la boutique.
 - **Hébergement :** non choisi pour l'instant, l'application tourne en local.
 - **Droits des rôles :** les contrôles sont côté serveur; le test complet de chaque rôle et de l’isolation cliente reste à effectuer.
@@ -207,5 +211,4 @@ Le schéma complet (attributs, types, clés, contraintes) est dans `docs/` et da
 
 ## Licence
 
-Projet pédagogique, usage académique.#   S A X I A  
- 
+Projet pédagogique, usage académique.

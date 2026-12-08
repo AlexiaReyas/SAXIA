@@ -39,16 +39,20 @@ Le mauve `#B0708E` sur crème mesure 3,47:1 : il est donc réservé aux élémen
 ## Typographie et mise en page
 
 - Titres : Cormorant Garamond; textes et formulaires : Raleway; Georgia et system-ui sont les polices de secours si les polices web ne sont pas disponibles.
-- Taille de base : 16 px; les tailles de titres sont fluides selon la largeur de l'écran.
-- Contenu centré avec une largeur maximale de 1160 px; les cartes du catalogue passent en une colonne sur petit écran.
-- Les seuils responsive de 980 px et 680 px sont des décisions d'implémentation à valider sur appareils réels, pas des seuils normatifs.
+- Le texte courant est réglé à 17 px (1,0625 rem) et les titres s'adaptent à la largeur de l'écran; cette taille est un choix de lisibilité du projet, pas une valeur normative.
+- Le contenu est centré dans une largeur maximale de 1120 px. Les grilles de cartes s'adaptent à l'espace disponible et les tableaux défilent horizontalement sur les petits écrans.
+- Les seuils responsive de 860 px et 680 px sont des décisions d'implémentation, pas des seuils normatifs. Les menus, formulaires et tableaux ont été vérifiés à 375 px, 768 px et 1280 px; des essais sur appareils physiques restent à faire.
 - Les espacements, rayons et compositions sont définis dans le style partagé des vues PHP afin d'éviter les variantes entre pages.
 
 ## Cibles et états interactifs
 
-Les boutons, champs et cibles principales visent une hauteur minimale de 44 px. La cible de 44 × 44 pixels CSS reprend le critère amélioré WCAG 2.2 Target Size (Enhanced), niveau AAA; le niveau AA prévoit un seuil distinct de 24 px sous conditions. [Source : W3C - Target Size Enhanced](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html)
+Les boutons et champs ont une hauteur minimale de 48 px; les liens de navigation, la pagination et les liens de pied de page ont une cible minimale de 44 px. La cible de 44 × 44 pixels CSS reprend le critère amélioré WCAG 2.2 Target Size (Enhanced), niveau AAA; le niveau AA prévoit un seuil distinct de 24 px sous conditions. Les dimensions appliquées dépassent donc le seuil AA applicable et visent le critère AAA. [Source : W3C - Target Size Enhanced](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html)
 
 Le focus clavier est visible, la navigation mobile dispose d'un bouton de menu avec son état annoncé, et les animations sont réduites si le système le demande. Les états de succès, d'erreur, de chargement, de liste vide et d'accès interdit sont accompagnés de texte.
+
+## Ton des messages
+
+Le ton est accueillant, clair et direct, avec le tutoiement utilisé dans la vitrine. Les confirmations indiquent ce qui vient d'être fait; les erreurs expliquent le problème et, lorsque possible, la prochaine action. Aucun état ne repose uniquement sur une couleur.
 
 ## Logo et sources de conception
 

@@ -17,6 +17,7 @@
     <p>Cliente : <?= htmlspecialchars($order['first_name'] . ' ' . $order['last_name']) ?></p>
     <p>Date : <?= htmlspecialchars($order['created_at']) ?></p>
     <p>Total : <?= number_format((int) $order['total_ariary'], 0, ',', ' ') ?> Ar</p>
+    <p class="form-hint">Les sacs, quantités et prix de cette commande sont figés à sa création pour préserver l’historique.</p>
     <div class="table-wrap">
     <table>
         <thead><tr><th>Sac</th><th>Quantité</th><th>Prix unitaire</th><th>Sous-total</th></tr></thead>

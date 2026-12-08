@@ -6,12 +6,12 @@
     <meta name="description" content="Découvrez les sacs Saxia, leur disponibilité et leur prix.">
     <title>Saxia — L’élégance au quotidien</title>
 <link rel="stylesheet" href="/css/saxia.css"></head>
-<body>
+<body class="home-page">
 <?php require APP_VIEW_PATH . '/partials/header.php'; ?>
     <section class="hero" aria-labelledby="home-title">
         <div>
             <p class="eyebrow">La boutique Saxia</p>
-            <h1 id="home-title">Un sac qui vous ressemble.</h1>
+            <h1 id="home-title">Porte ton style, chaque jour.</h1>
             <p>Découvrez notre sélection et retrouvez en un seul endroit les modèles disponibles, leur prix et le suivi de vos commandes.</p>
             <div class="hero-actions">
                 <a class="button" href="/catalog">Découvrir le catalogue</a>
@@ -37,21 +37,22 @@
         </div>
     </section>
 
+    <div class="home-content">
     <section class="trust-grid" aria-label="Les engagements de la boutique">
         <article class="trust-card">
-            <p class="eyebrow">La sélection</p>
-            <h3>Des modèles choisis</h3>
-            <p>Parcourez les sacs et leurs catégories depuis un catalogue simple à consulter.</p>
+            <p class="eyebrow">Le choix</p>
+            <h3>Choisis avec soin</h3>
+            <p>Des modèles pensés pour accompagner tes journées.</p>
         </article>
         <article class="trust-card">
-            <p class="eyebrow">La disponibilité</p>
-            <h3>Un stock suivi</h3>
-            <p>Les quantités affichées évoluent avec les commandes et les annulations.</p>
+            <p class="eyebrow">Le parcours</p>
+            <h3>Commande en ligne</h3>
+            <p>Compose ton panier et valide ta commande en quelques étapes.</p>
         </article>
         <article class="trust-card">
-            <p class="eyebrow">Le suivi</p>
-            <h3>Une commande lisible</h3>
-            <p>Retrouvez les lignes, le paiement et le statut de chaque commande dans votre espace.</p>
+            <p class="eyebrow">La livraison</p>
+            <h3>Après confirmation</h3>
+            <p>La livraison se prépare après confirmation du paiement Mobile Money simulé.</p>
         </article>
     </section>
 
@@ -94,6 +95,7 @@
             <?php endforeach; ?>
         </div>
     <?php endif; ?>
+    </div>
 <?php require APP_VIEW_PATH . '/partials/footer.php'; ?>
 </body>
 </html>

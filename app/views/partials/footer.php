@@ -1,8 +1,22 @@
 </main>
 <footer class="site-footer">
     <div class="site-footer-inner">
-        <p><strong>Saxia</strong> · Des sacs pensés pour le quotidien.</p>
-        <p>Paiement confirmé manuellement · <a href="/catalog">Voir le catalogue</a></p>
+        <div>
+            <h2>Saxia</h2>
+            <p>Des sacs choisis avec soin pour accompagner ton quotidien.</p>
+        </div>
+        <div>
+            <h2>À découvrir</h2>
+            <ul>
+                <li><a href="/catalog">Catalogue</a></li>
+                <li><a href="/register">Créer un compte</a></li>
+            </ul>
+        </div>
+        <div>
+            <h2>Paiement</h2>
+            <p>Mobile Money est simulé pour le TP. Aucune transaction réelle n’est envoyée.</p>
+        </div>
+        <small class="footer-copyright">© <?= date('Y') ?> Saxia. Tous droits réservés.</small>
     </div>
 </footer>
 <script>

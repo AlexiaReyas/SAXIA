@@ -3,9 +3,9 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tableau de bord - Saxia</title><link rel="stylesheet" href="/css/saxia.css"></head>
 <body>
 <?php require APP_VIEW_PATH . '/partials/header.php'; ?>
-    <h1>Tableau de bord</h1>
+    <h1><?= htmlspecialchars(t('dashboard.title')) ?></h1>
     <form method="get" action="/dashboard">
-        <label>Période
+        <label><?= htmlspecialchars(t('dashboard.period')) ?>
             <select name="period">
                 <option value="7d" <?= $period === '7d' ? 'selected' : '' ?>>7 derniers jours</option>
                 <option value="30d" <?= $period === '30d' ? 'selected' : '' ?>>30 derniers jours</option>
@@ -13,21 +13,38 @@
                 <option value="custom" <?= $period === 'custom' ? 'selected' : '' ?>>Personnalisée</option>
             </select>
         </label>
-        <label>Du <input type="date" name="date_from" value="<?= htmlspecialchars($dateFrom) ?>"></label>
-        <label>Au <input type="date" name="date_to" value="<?= htmlspecialchars($dateTo) ?>"></label>
-        <button type="submit">Afficher</button>
+        <label><?= htmlspecialchars(t('dashboard.from')) ?> <input type="date" name="date_from" value="<?= htmlspecialchars($dateFrom) ?>"></label>
+        <label><?= htmlspecialchars(t('dashboard.to')) ?> <input type="date" name="date_to" value="<?= htmlspecialchars($dateTo) ?>"></label>
+        <button type="submit"><?= htmlspecialchars(t('dashboard.show')) ?></button>
     </form>
     <p class="form-hint"><?= htmlspecialchars($periodLabel) ?> · du <?= htmlspecialchars($dateFrom) ?> au <?= htmlspecialchars($dateTo) ?></p>
     <section class="stat-grid" aria-label="Indicateurs">
-        <article class="stat-card"><h2>Clientes</h2><p><?= $stats['customers'] ?></p></article>
-        <article class="stat-card"><h2>Sacs actifs</h2><p><?= $stats['products'] ?></p></article>
-        <article class="stat-card"><h2>Stocks bas (≤ 5)</h2><p><?= $stats['low_stock'] ?></p></article>
-        <article class="stat-card"><h2>Commandes en attente</h2><p><?= $stats['pending_orders'] ?></p></article>
-        <article class="stat-card"><h2>Commandes du jour</h2><p><?= $stats['today_orders'] ?></p></article>
-        <article class="stat-card"><h2>Commandes sur la période</h2><p><?= $stats['period_orders'] ?></p></article>
-        <article class="stat-card"><h2>Chiffre d’affaires sur la période</h2><p><?= number_format($stats['revenue'], 0, ',', ' ') ?> Ar</p></article>
+        <article class="stat-card"><h2><?= htmlspecialchars(t('dashboard.customers')) ?></h2><p><?= $stats['customers'] ?></p></article>
+        <article class="stat-card"><h2><?= htmlspecialchars(t('dashboard.active_products')) ?></h2><p><?= $stats['products'] ?></p></article>
+        <article class="stat-card"><h2><?= htmlspecialchars(t('dashboard.low_stock')) ?></h2><p><?= $stats['low_stock'] ?></p></article>
+        <article class="stat-card"><h2><?= htmlspecialchars(t('dashboard.pending_orders')) ?></h2><p><?= $stats['pending_orders'] ?></p></article>
+        <article class="stat-card"><h2><?= htmlspecialchars(t('dashboard.today_orders')) ?></h2><p><?= $stats['today_orders'] ?></p></article>
+        <article class="stat-card"><h2><?= htmlspecialchars(t('dashboard.period_orders')) ?></h2><p><?= $stats['period_orders'] ?></p></article>
+        <article class="stat-card"><h2><?= htmlspecialchars(t('dashboard.revenue')) ?></h2><p><?= number_format($stats['revenue'], 0, ',', ' ') ?> Ar</p></article>
     </section>
-    <h2>Ventes payées · <?= htmlspecialchars($periodLabel) ?></h2>
+    <section class="dashboard-alerts panel" aria-labelledby="dashboard-alerts-title">
+        <h2 id="dashboard-alerts-title"><?= htmlspecialchars(t('dashboard.alerts')) ?></h2>
+        <ul>
+            <li>
+                <span aria-hidden="true"><?= $stats['low_stock'] > 0 ? '⚠' : '✓' ?></span>
+                <?php if ($stats['low_stock'] > 0): ?>
+                    <a href="/products?stock=low"><?= (int) $stats['low_stock'] ?> — <?= htmlspecialchars(t('dashboard.low_stock_alert')) ?></a>
+                <?php else: ?><?= htmlspecialchars(t('dashboard.low_stock_alert')) ?> : 0<?php endif; ?>
+            </li>
+            <li>
+                <span aria-hidden="true"><?= $stats['overdue_orders'] > 0 ? '⚠' : '✓' ?></span>
+                <?php if ($stats['overdue_orders'] > 0): ?>
+                    <a href="/orders?overdue=1"><?= (int) $stats['overdue_orders'] ?> — <?= htmlspecialchars(t('dashboard.overdue_alert')) ?></a>
+                <?php else: ?><?= htmlspecialchars(t('dashboard.overdue_alert')) ?> : 0<?php endif; ?>
+            </li>
+        </ul>
+    </section>
+    <h2><?= htmlspecialchars(t('dashboard.paid_sales')) ?> · <?= htmlspecialchars($periodLabel) ?></h2>
     <?php
     $maximum = max(1, ...array_column($sales, 'value'));
     $slotCount = max(1, count($sales));

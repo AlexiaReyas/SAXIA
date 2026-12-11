@@ -24,8 +24,9 @@
             <a class="button button-secondary" href="/catalog">Parcourir le catalogue</a>
         </div>
     <?php else: ?>
-        <form method="post" action="/orders/new">
+        <form method="post" action="/orders/new" data-network-resilient>
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
+            <input type="hidden" name="request_key" value="<?= htmlspecialchars($requestKey, ENT_QUOTES, 'UTF-8') ?>">
             <fieldset <?= aria_error_attributes($errors['general'] ?? null, 'order-form-error') ?>><legend>Choisissez vos articles</legend>
                 <?php for ($row = 0; $row < 3; $row++): ?>
                     <div>

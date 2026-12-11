@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/models/CustomerRepository.php';
 require_once dirname(__DIR__) . '/models/AuditLogger.php';
+require_once dirname(__DIR__) . '/models/IdempotencyGuard.php';
 
 final class CustomerController
 {
@@ -58,7 +59,12 @@ final class CustomerController
     public static function createForm(): void
     {
         require_role(['vendeuse', 'admin']);
-        Flight::render('customers/form', ['customer' => null, 'errors' => [], 'old' => []]);
+        Flight::render('customers/form', [
+            'customer' => null,
+            'errors' => [],
+            'old' => [],
+            'requestKey' => new_request_key(),
+        ]);
     }
 
     public static function create(): void
@@ -67,7 +73,22 @@ final class CustomerController
         if (!verify_csrf()) {
             Flight::halt(419, 'Session expirée');
         }
-        self::save(null);
+        $requestKey = IdempotencyGuard::validKey($_POST['request_key'] ?? null);
+        if ($requestKey === null) {
+            Flight::halt(400, 'Jeton de requête invalide.');
+        }
+        $actorKey = IdempotencyGuard::actorKey((int) $_SESSION['user_id']);
+        $existingId = IdempotencyGuard::completed(
+            Database::connection(),
+            $actorKey,
+            'customer.create',
+            $requestKey
+        );
+        if ($existingId !== null) {
+            Flight::redirect('/customers/' . $existingId);
+            return;
+        }
+        self::save(null, $requestKey);
     }
 
     public static function editForm(string $id): void
@@ -90,7 +111,7 @@ final class CustomerController
         self::save((int) $id);
     }
 
-    private static function save(?int $id): void
+    private static function save(?int $id, ?string $requestKey = null): void
     {
         $repository = new CustomerRepository();
         $data = [
@@ -119,15 +140,20 @@ final class CustomerController
                 'customer' => $id === null ? null : $repository->find($id),
                 'errors' => $errors,
                 'old' => $data,
+                'requestKey' => $requestKey ?? new_request_key(),
             ]);
             return;
         }
 
         if ($id === null) {
-            $customerId = $repository->create($data);
+            $customerId = $repository->create(
+                $data,
+                $requestKey,
+                IdempotencyGuard::actorKey((int) $_SESSION['user_id'])
+            );
             AuditLogger::record('customer.created', 'customer', $customerId);
             $_SESSION['flash'] = 'Cliente ajoutée avec succès.';
-            Flight::redirect('/customers');
+            Flight::redirect('/customers/' . $customerId);
             return;
         }
 
@@ -142,22 +168,16 @@ final class CustomerController
 
     public static function delete(string $id): void
     {
-        require_role(['admin']);
+        require_role(['vendeuse', 'admin']);
         if (!verify_csrf()) {
             Flight::halt(419, 'Session expirée');
         }
-        $result = (new CustomerRepository())->permanentlyDelete((int) $id);
-        if ($result === 'not_found') {
+        if (!(new CustomerRepository())->softDelete((int) $id)) {
             Flight::notFound();
             return;
         }
-        if ($result === 'in_use') {
-            $_SESSION['flash'] = 'Suppression refusée : cette cliente possède des commandes ou un compte associé.';
-            Flight::redirect('/customers/' . (int) $id);
-            return;
-        }
-        AuditLogger::record('customer.permanently_deleted', 'customer', (int) $id);
-        $_SESSION['flash'] = 'Cliente supprimée définitivement.';
+        AuditLogger::record('customer.archived', 'customer', (int) $id);
+        $_SESSION['flash'] = 'Cliente déplacée dans la corbeille.';
         Flight::redirect('/customers');
     }
 }

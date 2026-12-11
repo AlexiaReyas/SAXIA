@@ -96,7 +96,7 @@ final class CatalogRepository
     {
         $statement = $this->pdo->prepare(
             'DELETE FROM categories
-             WHERE id = :id AND deleted_at IS NULL
+             WHERE id = :id AND deleted_at IS NOT NULL
                AND NOT EXISTS (SELECT 1 FROM products WHERE category_id = categories.id)'
         );
         $statement->execute(['id' => $id]);
@@ -104,7 +104,21 @@ final class CatalogRepository
             return 'deleted';
         }
 
-        return $this->category($id) === null ? 'not_found' : 'in_use';
+        $exists = $this->pdo->prepare('SELECT deleted_at FROM categories WHERE id = :id');
+        $exists->execute(['id' => $id]);
+        $deletedAt = $exists->fetchColumn();
+        return $deletedAt === false ? 'not_found' : ($deletedAt === null ? 'not_trashed' : 'in_use');
+    }
+
+    public function restoreCategory(int $id): bool
+    {
+        $statement = $this->pdo->prepare(
+            'UPDATE categories
+             SET deleted_at = NULL, is_active = 1, updated_at = CURRENT_TIMESTAMP
+             WHERE id = :id AND deleted_at IS NOT NULL'
+        );
+        $statement->execute(['id' => $id]);
+        return $statement->rowCount() === 1;
     }
 
     public function activeCategories(): array
@@ -263,7 +277,7 @@ final class CatalogRepository
     {
         $statement = $this->pdo->prepare(
             'DELETE FROM products
-             WHERE id = :id AND deleted_at IS NULL
+             WHERE id = :id AND deleted_at IS NOT NULL
                AND NOT EXISTS (SELECT 1 FROM order_lines WHERE product_id = products.id)'
         );
         $statement->execute(['id' => $id]);
@@ -271,6 +285,31 @@ final class CatalogRepository
             return 'deleted';
         }
 
-        return $this->product($id) === null ? 'not_found' : 'in_use';
+        $exists = $this->pdo->prepare('SELECT deleted_at FROM products WHERE id = :id');
+        $exists->execute(['id' => $id]);
+        $deletedAt = $exists->fetchColumn();
+        return $deletedAt === false ? 'not_found' : ($deletedAt === null ? 'not_trashed' : 'in_use');
+    }
+
+    public function restoreProduct(int $id): string
+    {
+        $statement = $this->pdo->prepare(
+            'UPDATE products
+             SET deleted_at = NULL, is_active = 1, updated_at = CURRENT_TIMESTAMP
+             WHERE id = :id AND deleted_at IS NOT NULL
+               AND EXISTS (
+                    SELECT 1 FROM categories
+                    WHERE categories.id = products.category_id
+                      AND categories.deleted_at IS NULL AND categories.is_active = 1
+               )'
+        );
+        $statement->execute(['id' => $id]);
+        if ($statement->rowCount() === 1) {
+            return 'restored';
+        }
+        $exists = $this->pdo->prepare('SELECT deleted_at FROM products WHERE id = :id');
+        $exists->execute(['id' => $id]);
+        $deletedAt = $exists->fetchColumn();
+        return $deletedAt === false ? 'not_found' : ($deletedAt === null ? 'not_trashed' : 'blocked');
     }
 }

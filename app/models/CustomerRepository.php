@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/Database.php';
+require_once __DIR__ . '/IdempotencyGuard.php';
 
 final class CustomerRepository
 {
@@ -112,20 +113,44 @@ final class CustomerRepository
         return ['customer' => $customer, 'orders' => $orders];
     }
 
-    public function create(array $data): int
+    public function create(array $data, ?string $requestKey = null, ?string $actorKey = null): int
     {
-        $statement = $this->pdo->prepare(
-            'INSERT INTO customers (first_name, last_name, email, phone, address)
-             VALUES (:first_name, :last_name, :email, :phone, :address)'
-        );
-        $statement->execute([
-            'first_name' => $data['first_name'],
-            'last_name' => $data['last_name'],
-            'email' => $data['email'] ?: null,
-            'phone' => $data['phone'] ?: null,
-            'address' => $data['address'] ?: null,
-        ]);
-        return (int) $this->pdo->lastInsertId();
+        $actorKey = $actorKey ?? 'internal';
+        if ($requestKey !== null) {
+            $this->pdo->beginTransaction();
+        }
+        try {
+            if ($requestKey !== null) {
+                $existingId = IdempotencyGuard::claim($this->pdo, $actorKey, 'customer.create', $requestKey);
+                if ($existingId !== null) {
+                    $this->pdo->rollBack();
+                    return $existingId;
+                }
+            }
+
+            $statement = $this->pdo->prepare(
+                'INSERT INTO customers (first_name, last_name, email, phone, address)
+                 VALUES (:first_name, :last_name, :email, :phone, :address)'
+            );
+            $statement->execute([
+                'first_name' => $data['first_name'],
+                'last_name' => $data['last_name'],
+                'email' => $data['email'] ?: null,
+                'phone' => $data['phone'] ?: null,
+                'address' => $data['address'] ?: null,
+            ]);
+            $customerId = (int) $this->pdo->lastInsertId();
+            if ($requestKey !== null) {
+                IdempotencyGuard::complete($this->pdo, $actorKey, 'customer.create', $requestKey, $customerId);
+                $this->pdo->commit();
+            }
+            return $customerId;
+        } catch (Throwable $exception) {
+            if ($requestKey !== null && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $exception;
+        }
     }
 
     public function update(int $id, array $data): bool
@@ -162,7 +187,7 @@ final class CustomerRepository
     {
         $statement = $this->pdo->prepare(
             'DELETE FROM customers
-             WHERE id = :id AND deleted_at IS NULL
+             WHERE id = :id AND deleted_at IS NOT NULL
                AND NOT EXISTS (SELECT 1 FROM orders WHERE customer_id = customers.id)
                AND NOT EXISTS (SELECT 1 FROM users WHERE customer_id = customers.id)'
         );
@@ -171,7 +196,21 @@ final class CustomerRepository
             return 'deleted';
         }
 
-        return $this->find($id) === null ? 'not_found' : 'in_use';
+        $exists = $this->pdo->prepare('SELECT deleted_at FROM customers WHERE id = :id');
+        $exists->execute(['id' => $id]);
+        $deletedAt = $exists->fetchColumn();
+        return $deletedAt === false ? 'not_found' : ($deletedAt === null ? 'not_trashed' : 'in_use');
+    }
+
+    public function restore(int $id): bool
+    {
+        $statement = $this->pdo->prepare(
+            'UPDATE customers
+             SET deleted_at = NULL, is_active = 1, updated_at = CURRENT_TIMESTAMP
+             WHERE id = :id AND deleted_at IS NOT NULL'
+        );
+        $statement->execute(['id' => $id]);
+        return $statement->rowCount() === 1;
     }
 
     public function emailExists(string $email, ?int $exceptId = null): bool

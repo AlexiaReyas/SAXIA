@@ -10,6 +10,8 @@ INSERT INTO users (email, password_hash, role, customer_id) VALUES
     ('vendeuse@saxia.test', '$2y$10$GQu.pZPiojAYzYX89/goeONVapBwJ2jTVOYiBeOdDpQovf3ES6r1G', 'vendeuse', NULL),
     ('cliente@saxia.test', '$2y$10$GQu.pZPiojAYzYX89/goeONVapBwJ2jTVOYiBeOdDpQovf3ES6r1G', 'cliente', 1);
 
+UPDATE users SET email_verified_at = CURRENT_TIMESTAMP;
+
 INSERT INTO categories (name, description) VALUES
     ('Sac à main', 'Sacs élégants pour un usage quotidien'),
     ('Sac de soirée', 'Sacs élégants pour les sorties'),
@@ -31,3 +33,8 @@ INSERT INTO order_lines (order_id, product_id, quantity, unit_price_ariary) VALU
     (1, 2, 1, 72000),
     (2, 3, 1, 80000),
     (3, 4, 1, 95000);
+
+INSERT INTO order_status_history (
+    order_id, from_status, to_status, from_payment_status, to_payment_status, changed_by
+)
+SELECT id, NULL, status, NULL, payment_status, created_by FROM orders;

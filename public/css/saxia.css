@@ -78,6 +78,7 @@
     .saxia-flash.error, [role="alert"] { padding: 12px 16px; border: 1px solid #F2C2BE; border-left: 4px solid #B42318; border-radius: 10px; color: #8D1C14; background: #FDE8E6; }
     .empty { margin: 18px 0; padding: 28px 18px; border: 1px dashed #BDAAB5; border-radius: 16px; color: var(--saxia-muted); background: rgba(255,255,255,.55); text-align: center; }
     .form-hint { color: var(--saxia-muted); font-size: .9rem; }
+    .network-submit-status[hidden], button[hidden] { display: none; }
     .hero { position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(240px, .9fr); align-items: center; gap: 30px; min-height: 390px; padding: clamp(28px, 5vw, 58px); border-radius: 26px; color: #fff; background: var(--saxia-bordeaux); }
     .hero::after { position: absolute; right: -100px; bottom: -180px; width: 420px; height: 420px; border: 1px solid rgba(255,255,255,.14); border-radius: 50%; box-shadow: 0 0 0 36px rgba(255,255,255,.035), 0 0 0 72px rgba(255,255,255,.025); content: ""; }
     .hero h1 { max-width: 650px; margin: 8px 0 16px; color: var(--saxia-cream); font-size: clamp(2.7rem, 6vw, 4.7rem); }

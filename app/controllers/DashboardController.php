@@ -47,6 +47,7 @@ final class DashboardController
             'low_stock' => (int) $pdo->query('SELECT COUNT(*) FROM products WHERE deleted_at IS NULL AND is_active = 1 AND stock <= 5')->fetchColumn(),
             'pending_orders' => (int) $pdo->query("SELECT COUNT(*) FROM orders WHERE deleted_at IS NULL AND status = 'en_attente'")->fetchColumn(),
             'today_orders' => (new OrderRepository())->count('', '', null, $today->format('Y-m-d'), $today->format('Y-m-d')),
+            'overdue_orders' => (new OrderRepository())->count('', '', null, null, null, null, true),
         ];
         $orders = new OrderRepository();
         $metrics = $orders->periodMetrics($dateFrom, $dateTo);

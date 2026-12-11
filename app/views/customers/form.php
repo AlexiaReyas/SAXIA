@@ -16,8 +16,9 @@
     require APP_VIEW_PATH . '/partials/breadcrumb.php';
     ?>
     <h1><?= $customer ? 'Modifier une cliente' : 'Ajouter une cliente' ?></h1>
-    <form method="post" action="<?= $customer ? '/customers/' . (int) $customer['id'] : '/customers' ?>">
+    <form method="post" action="<?= $customer ? '/customers/' . (int) $customer['id'] : '/customers' ?>"<?= $customer ? '' : ' data-network-resilient' ?>>
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
+        <?php if (!$customer): ?><input type="hidden" name="request_key" value="<?= htmlspecialchars($requestKey, ENT_QUOTES, 'UTF-8') ?>"><?php endif; ?>
         <label>Prénom
             <input id="customer-first-name" type="text" name="first_name" value="<?= htmlspecialchars($old['first_name'] ?? '') ?>" required maxlength="100" <?= aria_error_attributes($errors['first_name'] ?? null, 'customer-first-name-error') ?>>
         </label>

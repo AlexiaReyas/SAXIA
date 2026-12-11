@@ -24,6 +24,57 @@ final class Mailer
 
         $baseUrl = rtrim((string) (getenv('SAXIA_BASE_URL') ?: 'http://127.0.0.1:8000'), '/');
         $resetUrl = $baseUrl . '/reset-password?token=' . rawurlencode($token);
+        $mailer = self::configuredMailer();
+        $mailer->addAddress($recipient);
+        $mailer->Subject = 'Réinitialisation de votre mot de passe Saxia';
+        $mailer->isHTML(false);
+        $mailer->Body = "Bonjour,\n\nPour choisir un nouveau mot de passe, ouvrez ce lien (valable une heure et utilisable une seule fois) :\n{$resetUrl}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.\n";
+        $mailer->send();
+    }
+
+    public static function sendEmailVerification(string $recipient, string $token): void
+    {
+        $baseUrl = rtrim((string) (getenv('SAXIA_BASE_URL') ?: 'http://127.0.0.1:8000'), '/');
+        $verificationUrl = $baseUrl . '/verify-email?token=' . rawurlencode($token);
+        $mailer = self::configuredMailer();
+        $mailer->addAddress($recipient);
+        $mailer->Subject = 'Confirmez votre adresse e-mail Saxia';
+        $mailer->isHTML(false);
+        $mailer->Body = "Bonjour,\n\nConfirmez votre adresse e-mail en ouvrant ce lien dans les 24 heures :\n{$verificationUrl}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.\n";
+        $mailer->send();
+    }
+
+    public static function sendOrderStatusNotification(
+        string $recipient,
+        int $orderId,
+        string $status,
+        string $locale = 'fr'
+    ): void
+    {
+        $mailer = self::configuredMailer();
+        $mailer->addAddress($recipient);
+        $statuses = [
+            'en_attente' => $locale === 'en' ? 'Pending' : 'En attente',
+            'confirme' => $locale === 'en' ? 'Confirmed' : 'Confirmée',
+            'prepare' => $locale === 'en' ? 'Preparing' : 'En préparation',
+            'livre' => $locale === 'en' ? 'Delivered' : 'Livrée',
+            'annule' => $locale === 'en' ? 'Cancelled' : 'Annulée',
+        ];
+        $mailer->Subject = $locale === 'en' ? 'Saxia order update' : 'Mise à jour de votre commande Saxia';
+        $mailer->isHTML(false);
+        $statusLabel = $statuses[$status] ?? $status;
+        $mailer->Body = $locale === 'en'
+            ? "Your order #{$orderId} is now: {$statusLabel}.\n\nSign in to Saxia to follow its progress.\n"
+            : "Votre commande #{$orderId} a maintenant le statut : {$statusLabel}.\n\nConsultez votre espace Saxia pour suivre son évolution.\n";
+        $mailer->send();
+    }
+
+    private static function configuredMailer(): PHPMailer
+    {
+        if (!self::isConfigured()) {
+            throw new RuntimeException('La configuration SMTP est incomplète.');
+        }
+
         $mailer = new PHPMailer(true);
         $mailer->isSMTP();
         $mailer->Host = (string) getenv('SMTP_HOST');
@@ -46,10 +97,6 @@ final class Mailer
             (string) getenv('MAIL_FROM_EMAIL'),
             (string) (getenv('MAIL_FROM_NAME') ?: 'Saxia')
         );
-        $mailer->addAddress($recipient);
-        $mailer->Subject = 'Réinitialisation de votre mot de passe Saxia';
-        $mailer->isHTML(false);
-        $mailer->Body = "Bonjour,\n\nPour choisir un nouveau mot de passe, ouvrez ce lien (valable une heure et utilisable une seule fois) :\n{$resetUrl}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.\n";
-        $mailer->send();
+        return $mailer;
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/Database.php';
 require_once __DIR__ . '/AuditLogger.php';
+require_once __DIR__ . '/IdempotencyGuard.php';
 
 final class OrderRepository
 {
@@ -81,7 +82,8 @@ final class OrderRepository
         ?int $customerId = null,
         ?string $dateFrom = null,
         ?string $dateTo = null,
-        ?int $categoryId = null
+        ?int $categoryId = null,
+        bool $overdue = false
     ): int
     {
         [$where, $parameters] = $this->orderFilters(
@@ -90,7 +92,8 @@ final class OrderRepository
             $customerId,
             $dateFrom,
             $dateTo,
-            $categoryId
+            $categoryId,
+            $overdue
         );
         $statement = $this->pdo->prepare(
             'SELECT COUNT(*) FROM orders o JOIN customers c ON c.id = o.customer_id
@@ -153,7 +156,8 @@ final class OrderRepository
         ?string $dateTo = null,
         ?int $categoryId = null,
         string $sort = 'date',
-        string $direction = 'desc'
+        string $direction = 'desc',
+        bool $overdue = false
     ): array {
         [$where, $parameters] = $this->orderFilters(
             $search,
@@ -161,7 +165,8 @@ final class OrderRepository
             $customerId,
             $dateFrom,
             $dateTo,
-            $categoryId
+            $categoryId,
+            $overdue
         );
         $allowedSorts = [
             'number' => 'o.id',
@@ -189,13 +194,43 @@ final class OrderRepository
         return $statement->fetchAll();
     }
 
+    public function statusHistory(int $orderId): array
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT h.*, u.email AS actor_email
+             FROM order_status_history h
+             LEFT JOIN users u ON u.id = h.changed_by
+             WHERE h.order_id = :order_id
+             ORDER BY h.created_at DESC, h.id DESC'
+        );
+        $statement->execute(['order_id' => $orderId]);
+        return $statement->fetchAll();
+    }
+
+    public function notificationRecipient(int $orderId): ?array
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT u.email, p.locale
+             FROM orders o
+             JOIN users u ON u.customer_id = o.customer_id
+             JOIN user_preferences p ON p.user_id = u.id
+             WHERE o.id = :order_id AND u.email_verified_at IS NOT NULL
+               AND p.order_email_notifications = 1
+             LIMIT 1'
+        );
+        $statement->execute(['order_id' => $orderId]);
+        $recipient = $statement->fetch();
+        return $recipient === false ? null : $recipient;
+    }
+
     private function orderFilters(
         string $search,
         string $status,
         ?int $customerId,
         ?string $dateFrom,
         ?string $dateTo,
-        ?int $categoryId
+        ?int $categoryId,
+        bool $overdue = false
     ): array {
         $where = ['o.deleted_at IS NULL'];
         $parameters = [];
@@ -228,6 +263,10 @@ final class OrderRepository
             )';
             $parameters['category_id'] = $categoryId;
         }
+        if ($overdue) {
+            $where[] = "o.status IN ('en_attente', 'confirme', 'prepare')
+                        AND o.created_at < datetime('now', '-3 days')";
+        }
 
         return [implode(' AND ', $where), $parameters];
     }
@@ -255,10 +294,25 @@ final class OrderRepository
         return $statement->fetchAll();
     }
 
-    public function create(int $customerId, int $createdBy, array $items): int
+    public function create(
+        int $customerId,
+        int $createdBy,
+        array $items,
+        ?string $requestKey = null,
+        ?string $actorKey = null
+    ): int
     {
         $this->pdo->beginTransaction();
         try {
+            $actorKey = $actorKey ?? IdempotencyGuard::actorKey($createdBy);
+            if ($requestKey !== null) {
+                $existingId = IdempotencyGuard::claim($this->pdo, $actorKey, 'order.create', $requestKey);
+                if ($existingId !== null) {
+                    $this->pdo->rollBack();
+                    return $existingId;
+                }
+            }
+
             $customer = $this->pdo->prepare(
                 'SELECT id FROM customers WHERE id = :id AND is_active = 1 AND deleted_at IS NULL'
             );
@@ -273,6 +327,17 @@ final class OrderRepository
             $insertOrder->execute(['customer_id' => $customerId, 'created_by' => $createdBy]);
             $orderId = (int) $this->pdo->lastInsertId();
             $total = 0;
+            $insertHistory = $this->pdo->prepare(
+                'INSERT INTO order_status_history (
+                    order_id, from_status, to_status, from_payment_status, to_payment_status, changed_by
+                 ) VALUES (:order_id, NULL, :to_status, NULL, :to_payment_status, :changed_by)'
+            );
+            $insertHistory->execute([
+                'order_id' => $orderId,
+                'to_status' => 'en_attente',
+                'to_payment_status' => 'non_paye',
+                'changed_by' => $createdBy,
+            ]);
 
             $findProduct = $this->pdo->prepare(
                 'SELECT id, price_ariary, stock FROM products
@@ -308,6 +373,9 @@ final class OrderRepository
 
             $updateTotal = $this->pdo->prepare('UPDATE orders SET total_ariary = :total WHERE id = :id');
             $updateTotal->execute(['total' => $total, 'id' => $orderId]);
+            if ($requestKey !== null) {
+                IdempotencyGuard::complete($this->pdo, $actorKey, 'order.create', $requestKey, $orderId);
+            }
             AuditLogger::record('order.created', 'order', $orderId, ['line_count' => count($items)]);
             $this->pdo->commit();
             return $orderId;
@@ -319,7 +387,7 @@ final class OrderRepository
         }
     }
 
-    public function updateStatus(int $id, string $status, string $paymentStatus): bool
+    public function updateStatus(int $id, string $status, string $paymentStatus, ?int $changedBy = null): bool
     {
         $this->pdo->beginTransaction();
         try {
@@ -356,6 +424,23 @@ final class OrderRepository
                     updated_at = CURRENT_TIMESTAMP WHERE id = :id'
             );
             $update->execute(['id' => $id, 'status' => $status, 'payment_status' => $paymentStatus]);
+            if ($oldStatus !== $status || $order['payment_status'] !== $paymentStatus) {
+                $history = $this->pdo->prepare(
+                    'INSERT INTO order_status_history (
+                        order_id, from_status, to_status, from_payment_status, to_payment_status, changed_by
+                     ) VALUES (
+                        :order_id, :from_status, :to_status, :from_payment_status, :to_payment_status, :changed_by
+                     )'
+                );
+                $history->execute([
+                    'order_id' => $id,
+                    'from_status' => $oldStatus,
+                    'to_status' => $status,
+                    'from_payment_status' => $order['payment_status'],
+                    'to_payment_status' => $paymentStatus,
+                    'changed_by' => $changedBy,
+                ]);
+            }
             AuditLogger::record('order.status_updated', 'order', $id, [
                 'from' => $oldStatus,
                 'to' => $status,

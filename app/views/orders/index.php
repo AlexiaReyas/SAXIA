@@ -10,6 +10,7 @@
         $dateFrom,
         $dateTo,
         $categoryId,
+        $overdue,
         $sort,
         $direction
     ): string {
@@ -20,6 +21,7 @@
             'date_from' => $dateFrom,
             'date_to' => $dateTo,
             'category' => $categoryId ?? '',
+            'overdue' => $overdue ? '1' : '',
             'sort' => $column,
             'direction' => $nextDirection,
         ]);
@@ -30,6 +32,8 @@
         <form method="get" action="/orders" data-debounce-search>
             <input type="hidden" name="sort" value="<?= htmlspecialchars($sort) ?>">
             <input type="hidden" name="direction" value="<?= htmlspecialchars($direction) ?>">
+            <?php if ($overdue): ?><input type="hidden" name="overdue" value="1"><?php endif; ?>
+            <?php if ($overdue): ?><p role="status"><?= htmlspecialchars(t('dashboard.overdue_alert')) ?></p><?php endif; ?>
             <?php if (!$isCustomer): ?>
             <label>Cliente ou numéro <input type="search" name="q" value="<?= htmlspecialchars($search) ?>"></label>
             <?php endif; ?>
@@ -61,8 +65,8 @@
     <?php endif; ?>
     <?php if (!$orders): ?>
         <div class="empty">
-            <p><?= $search !== '' || $status !== '' || $dateFrom !== '' || $dateTo !== '' || $categoryId !== null ? 'Aucune commande ne correspond aux filtres choisis.' : 'Aucune commande n’est enregistrée pour le moment.' ?></p>
-            <?php if ($search !== '' || $status !== '' || $dateFrom !== '' || $dateTo !== '' || $categoryId !== null): ?><a class="button button-secondary" href="/orders">Effacer les filtres</a><?php endif; ?>
+            <p><?= $search !== '' || $status !== '' || $dateFrom !== '' || $dateTo !== '' || $categoryId !== null || $overdue ? 'Aucune commande ne correspond aux filtres choisis.' : 'Aucune commande n’est enregistrée pour le moment.' ?></p>
+            <?php if ($search !== '' || $status !== '' || $dateFrom !== '' || $dateTo !== '' || $categoryId !== null || $overdue): ?><a class="button button-secondary" href="/orders">Effacer les filtres</a><?php endif; ?>
             <a class="button" href="<?= $isCustomer ? '/orders/new' : '/orders/create' ?>"><?= $isCustomer ? 'Passer une commande' : 'Créer une commande' ?></a>
         </div>
     <?php else: ?>
@@ -101,6 +105,7 @@
                 'date_from' => $dateFrom,
                 'date_to' => $dateTo,
                 'category' => $categoryId ?? '',
+                'overdue' => $overdue ? '1' : '',
                 'sort' => $sort,
                 'direction' => $direction,
                 'page' => $number,

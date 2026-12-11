@@ -8,28 +8,30 @@ $roleLabels = [
 $currentPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $cartCount = is_array($_SESSION['cart'] ?? null) ? array_sum($_SESSION['cart']) : 0;
 $navigation = [
-    ['label' => 'Accueil', 'href' => '/'],
-    ['label' => 'Catalogue', 'href' => '/catalog'],
+    ['label' => t('nav.home'), 'href' => '/'],
+    ['label' => t('nav.catalog'), 'href' => '/catalog'],
 ];
 if ($currentRole === 'cliente') {
-    $navigation[] = ['label' => 'Mes commandes', 'href' => '/orders'];
-    $navigation[] = ['label' => 'Mon panier' . ($cartCount > 0 ? ' (' . $cartCount . ')' : ''), 'href' => '/cart'];
+    $navigation[] = ['label' => t('nav.my_orders'), 'href' => '/orders'];
+    $navigation[] = ['label' => t('nav.cart') . ($cartCount > 0 ? ' (' . $cartCount . ')' : ''), 'href' => '/cart'];
     $navigation[] = ['label' => 'Ajouter des sacs', 'href' => '/orders/new'];
 }
 if (in_array($currentRole, ['vendeuse', 'admin'], true)) {
     $navigation = array_merge($navigation, [
-        ['label' => 'Tableau de bord', 'href' => '/dashboard'],
-        ['label' => 'Clientes', 'href' => '/customers'],
-        ['label' => 'Catégories', 'href' => '/categories'],
-        ['label' => 'Sacs et stocks', 'href' => '/products'],
-        ['label' => 'Commandes', 'href' => '/orders'],
+        ['label' => t('nav.dashboard'), 'href' => '/dashboard'],
+        ['label' => t('nav.customers'), 'href' => '/customers'],
+        ['label' => t('nav.categories'), 'href' => '/categories'],
+        ['label' => t('nav.products'), 'href' => '/products'],
+        ['label' => t('nav.orders'), 'href' => '/orders'],
     ]);
 }
 if (in_array($currentRole, ['cliente', 'vendeuse', 'admin'], true)) {
-    $navigation[] = ['label' => 'Mon profil', 'href' => '/profile'];
+    $navigation[] = ['label' => t('nav.profile'), 'href' => '/profile'];
+    $navigation[] = ['label' => t('nav.preferences'), 'href' => '/preferences'];
 }
 if ($currentRole === 'admin') {
-    $navigation[] = ['label' => 'Journal d’audit', 'href' => '/admin/audit'];
+    $navigation[] = ['label' => t('nav.audit'), 'href' => '/admin/audit'];
+    $navigation[] = ['label' => 'Corbeille', 'href' => '/admin/trash'];
 }
 ?>
 
@@ -58,7 +60,7 @@ if ($currentRole === 'admin') {
                     <span class="role-pill" aria-label="Rôle connecté"><?= htmlspecialchars($roleLabels[$currentRole], ENT_QUOTES, 'UTF-8') ?></span>
                     <form method="post" action="/logout">
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
-                        <button type="submit" class="button-secondary">Déconnexion</button>
+                        <button type="submit" class="button-secondary"><?= htmlspecialchars(t('nav.logout'), ENT_QUOTES, 'UTF-8') ?></button>
                     </form>
                 <?php endif; ?>
             </div>

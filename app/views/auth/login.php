@@ -15,6 +15,7 @@
     <h1>Connexion</h1>
     <?php if (!empty($error)): ?>
         <p class="form-error" id="login-error" role="alert"><?= htmlspecialchars($error) ?></p>
+        <?php if (str_contains($error, 'Confirmez votre adresse')): ?><p><a href="/verify-email/resend">Renvoyer l’e-mail de confirmation</a></p><?php endif; ?>
     <?php endif; ?>
     <form method="post" action="/login">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">

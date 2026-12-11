@@ -94,10 +94,25 @@ try {
          ON customers(email)
          WHERE email IS NOT NULL AND deleted_at IS NULL'
     );
+    $userColumns = $pdo->query('PRAGMA table_info(users)')->fetchAll(PDO::FETCH_COLUMN, 1);
+    if (!in_array('email_verified_at', $userColumns, true)) {
+        $pdo->exec('ALTER TABLE users ADD COLUMN email_verified_at TEXT');
+        $pdo->exec('UPDATE users SET email_verified_at = CURRENT_TIMESTAMP');
+    }
     $productColumns = $pdo->query('PRAGMA table_info(products)')->fetchAll(PDO::FETCH_COLUMN, 1);
     if (!in_array('image_path', $productColumns, true)) {
         $pdo->exec('ALTER TABLE products ADD COLUMN image_path TEXT');
     }
+    $pdo->exec(
+        'INSERT INTO order_status_history (
+            order_id, from_status, to_status, from_payment_status, to_payment_status, changed_by, created_at
+         )
+         SELECT o.id, NULL, o.status, NULL, o.payment_status, o.created_by, o.created_at
+         FROM orders o
+         WHERE NOT EXISTS (
+            SELECT 1 FROM order_status_history h WHERE h.order_id = o.id
+         )'
+    );
     if ($isNewDatabase) {
         $pdo->exec(file_get_contents($seedFile));
     }

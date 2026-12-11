@@ -161,7 +161,7 @@ Si le serveur enregistre la commande mais que la réponse se perd, l'utilisateur
 - [ ] Consulter le journal en tant qu'administrateur et y retrouver les actions précédentes (parcours à tester)
 - [ ] Simuler une perte de connexion pendant un envoi de formulaire (test navigateur à faire)
 
-**Adresse du dernier commit :** À renseigner après commit; aucun commit n'a été créé pendant cette séance.
+**Adresse du commit de mise en œuvre :** `432f5a7` sur la branche locale `onja`; publication en attente d'authentification GitHub.
 
 ---
 

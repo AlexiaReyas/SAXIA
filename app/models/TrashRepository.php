@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/CustomerRepository.php';
-require_once __DIR__ . '/CatalogRepository.php';
-require_once __DIR__ . '/AuditLogger.php';
+require_once __DIR__ . '/Database.php';
 
 final class TrashRepository
 {
@@ -17,75 +15,78 @@ final class TrashRepository
 
     public function items(): array
     {
-        $customers = $this->pdo->query(
+        return $this->pdo->query(
             "SELECT 'customer' AS type, id, first_name || ' ' || last_name AS label, deleted_at
-             FROM customers WHERE deleted_at IS NOT NULL"
+             FROM customers WHERE deleted_at IS NOT NULL
+             UNION ALL
+             SELECT 'product', id, name, deleted_at
+             FROM products WHERE deleted_at IS NOT NULL
+             UNION ALL
+             SELECT 'category', id, name, deleted_at
+             FROM categories WHERE deleted_at IS NOT NULL
+             ORDER BY deleted_at DESC, type, id DESC"
         )->fetchAll();
-        $products = $this->pdo->query(
-            "SELECT 'product' AS type, id, name AS label, deleted_at
-             FROM products WHERE deleted_at IS NOT NULL"
-        )->fetchAll();
-        $categories = $this->pdo->query(
-            "SELECT 'category' AS type, id, name AS label, deleted_at
-             FROM categories WHERE deleted_at IS NOT NULL"
-        )->fetchAll();
-        $items = array_merge($customers, $products, $categories);
-        usort($items, static function (array $left, array $right): int {
-            return [$right['deleted_at'], $right['id']] <=> [$left['deleted_at'], $left['id']];
-        });
-        return $items;
     }
 
-    public function item(string $type, int $id): ?array
+    public function restore(string $type, int $id): bool
     {
-        $queries = [
-            'customer' => 'SELECT id, deleted_at FROM customers WHERE id = :id AND deleted_at IS NOT NULL',
-            'product' => 'SELECT id, deleted_at, image_path FROM products WHERE id = :id AND deleted_at IS NOT NULL',
-            'category' => 'SELECT id, deleted_at FROM categories WHERE id = :id AND deleted_at IS NOT NULL',
+        $tables = [
+            'customer' => ['customers', 'is_active = 1'],
+            'product' => ['products', 'is_active = 1'],
+            'category' => ['categories', 'is_active = 1'],
         ];
-        if (!isset($queries[$type])) {
-            return null;
+        if (!isset($tables[$type])) {
+            return false;
         }
 
-        $statement = $this->pdo->prepare($queries[$type]);
+        [$table, $extraSet] = $tables[$type];
+        $extraWhere = $type === 'product'
+            ? ' AND EXISTS (SELECT 1 FROM categories WHERE categories.id = products.category_id AND categories.deleted_at IS NULL)'
+            : '';
+        $statement = $this->pdo->prepare(
+            "UPDATE {$table} SET deleted_at = NULL, {$extraSet}, updated_at = CURRENT_TIMESTAMP
+             WHERE id = :id AND deleted_at IS NOT NULL{$extraWhere}"
+        );
         $statement->execute(['id' => $id]);
-        $item = $statement->fetch();
-        return $item === false ? null : $item;
-    }
-
-    public function restore(string $type, int $id): string
-    {
-        $repository = match ($type) {
-            'customer' => new CustomerRepository($this->pdo),
-            'product', 'category' => new CatalogRepository($this->pdo),
-            default => null,
-        };
-        if ($repository === null) {
-            return 'not_found';
-        }
-
-        $result = match ($type) {
-            'customer' => $repository->restore($id) ? 'restored' : 'not_found',
-            'product' => $repository->restoreProduct($id),
-            'category' => $repository->restoreCategory($id) ? 'restored' : 'not_found',
-        };
-        if ($result === 'restored') {
-            AuditLogger::record($type . '.restored', $type, $id);
-        }
-        return $result;
+        return $statement->rowCount() > 0;
     }
 
     public function permanentlyDelete(string $type, int $id): string
     {
-        $result = match ($type) {
-            'customer' => (new CustomerRepository($this->pdo))->permanentlyDelete($id),
-            'product' => (new CatalogRepository($this->pdo))->permanentlyDeleteProduct($id),
-            'category' => (new CatalogRepository($this->pdo))->permanentlyDeleteCategory($id),
-            default => 'not_found',
-        };
-        if ($result === 'deleted') {
-            AuditLogger::record($type . '.permanently_deleted', $type, $id);
+        $queries = [
+            'customer' => 'DELETE FROM customers WHERE id = :id AND deleted_at IS NOT NULL
+                AND NOT EXISTS (SELECT 1 FROM orders WHERE customer_id = customers.id)
+                AND NOT EXISTS (SELECT 1 FROM users WHERE customer_id = customers.id)',
+            'product' => 'DELETE FROM products WHERE id = :id AND deleted_at IS NOT NULL
+                AND NOT EXISTS (SELECT 1 FROM order_lines WHERE product_id = products.id)',
+            'category' => 'DELETE FROM categories WHERE id = :id AND deleted_at IS NOT NULL
+                AND NOT EXISTS (SELECT 1 FROM products WHERE category_id = categories.id)',
+        ];
+        if (!isset($queries[$type])) {
+            return 'not_found';
         }
-        return $result;
+
+        $statement = $this->pdo->prepare($queries[$type]);
+        $statement->execute(['id' => $id]);
+        if ($statement->rowCount() > 0) {
+            return 'deleted';
+        }
+
+        $tables = ['customer' => 'customers', 'product' => 'products', 'category' => 'categories'];
+        $check = $this->pdo->prepare(
+            'SELECT 1 FROM ' . $tables[$type] . ' WHERE id = :id AND deleted_at IS NOT NULL'
+        );
+        $check->execute(['id' => $id]);
+        return $check->fetchColumn() === false ? 'not_found' : 'in_use';
+    }
+
+    public function productImagePath(int $id): ?string
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT image_path FROM products WHERE id = :id AND deleted_at IS NOT NULL'
+        );
+        $statement->execute(['id' => $id]);
+        $path = $statement->fetchColumn();
+        return is_string($path) && $path !== '' ? $path : null;
     }
 }

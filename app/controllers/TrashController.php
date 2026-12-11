@@ -3,71 +3,69 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/models/TrashRepository.php';
-require_once dirname(__DIR__) . '/controllers/CatalogController.php';
+require_once dirname(__DIR__) . '/models/AuditLogger.php';
 
 final class TrashController
 {
     public static function index(): void
     {
         require_role(['admin']);
-        Flight::render('admin/trash', [
-            'items' => (new TrashRepository())->items(),
-            'message' => $_SESSION['trash_message'] ?? null,
-        ]);
-        unset($_SESSION['trash_message']);
+        Flight::render('admin/trash', ['items' => (new TrashRepository())->items()]);
     }
 
     public static function restore(string $type, string $id): void
     {
         require_role(['admin']);
-        self::verifyRequest();
-        if (!in_array($type, ['customer', 'product', 'category'], true)) {
-            Flight::notFound();
-            return;
+        if (!verify_csrf()) {
+            Flight::halt(419, 'Session expirée');
         }
         $repository = new TrashRepository();
-        $result = $repository->restore($type, (int) $id);
-        $_SESSION['trash_message'] = match ($result) {
-            'restored' => 'Élément restauré. Les éléments associés restent dans leur état précédent.',
-            'blocked' => 'Restauration refusée : la catégorie de ce sac n’est pas active.',
-            default => 'Élément introuvable dans la corbeille.',
-        };
+        try {
+            $restored = $repository->restore($type, (int) $id);
+        } catch (PDOException $exception) {
+            if (str_contains($exception->getMessage(), 'UNIQUE')) {
+                $_SESSION['flash_error'] = 'Restauration impossible : cette adresse e-mail est déjà utilisée.';
+                Flight::redirect('/admin/trash');
+                return;
+            }
+            throw $exception;
+        }
+        if (!$restored) {
+            $_SESSION['flash_error'] = 'Restauration impossible : élément introuvable ou catégorie parente supprimée.';
+            Flight::redirect('/admin/trash');
+            return;
+        }
+        AuditLogger::record($type . '.restored', $type, (int) $id);
+        $_SESSION['flash'] = 'Élément restauré.';
         Flight::redirect('/admin/trash');
     }
 
     public static function permanentlyDelete(string $type, string $id): void
     {
         require_role(['admin']);
-        self::verifyRequest();
-        if (!in_array($type, ['customer', 'product', 'category'], true)) {
-            Flight::notFound();
-            return;
-        }
-        $repository = new TrashRepository();
-        $item = $repository->item($type, (int) $id);
-        if ($item === null) {
-            Flight::notFound();
-            return;
-        }
-        $result = $repository->permanentlyDelete($type, (int) $id);
-        if ($result === 'deleted') {
-            if ($type === 'product' && !empty($item['image_path'])) {
-                CatalogController::removeProductImage((string) $item['image_path']);
-            }
-            $_SESSION['trash_message'] = 'Élément supprimé définitivement.';
-        } elseif ($result === 'in_use') {
-            $_SESSION['trash_message'] = 'Suppression refusée : des données liées utilisent encore cet élément. Supprimez-les d’abord depuis la corbeille.';
-        } else {
-            $_SESSION['trash_message'] = 'Élément introuvable ou déjà traité.';
-        }
-        Flight::redirect('/admin/trash');
-    }
-
-    private static function verifyRequest(): void
-    {
         if (!verify_csrf()) {
             Flight::halt(419, 'Session expirée');
         }
+        $repository = new TrashRepository();
+        $imagePath = $type === 'product' ? $repository->productImagePath((int) $id) : null;
+        $result = $repository->permanentlyDelete($type, (int) $id);
+        if ($result === 'not_found') {
+            Flight::notFound();
+            return;
+        }
+        if ($result === 'in_use') {
+            $_SESSION['flash_error'] = 'Suppression définitive impossible : cet élément est encore lié à des données.';
+            Flight::redirect('/admin/trash');
+            return;
+        }
+        if ($imagePath !== null && preg_match('/\Auploads\/products\/[a-f0-9]{32}\.(?:jpg|png|webp)\z/', $imagePath)) {
+            $path = dirname(__DIR__, 2) . '/public/' . $imagePath;
+            if (is_file($path) && !unlink($path)) {
+                error_log('Impossible de supprimer une photo de produit définitivement supprimé : ' . $path);
+            }
+        }
+        AuditLogger::record($type . '.permanently_deleted', $type, (int) $id);
+        $_SESSION['flash'] = 'Élément supprimé définitivement.';
+        Flight::redirect('/admin/trash');
     }
-
 }

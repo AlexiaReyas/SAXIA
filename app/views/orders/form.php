@@ -22,9 +22,9 @@
             <?php if (!$products): ?><a class="button" href="/products/create">Ajouter un sac</a><?php endif; ?>
         </div>
     <?php else: ?>
-        <form method="post" action="/orders" data-network-resilient>
+        <form method="post" action="/orders" data-network-retry>
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
-            <input type="hidden" name="request_key" value="<?= htmlspecialchars($requestKey, ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" name="submission_token" value="<?= htmlspecialchars($submissionToken, ENT_QUOTES, 'UTF-8') ?>">
             <label>Cliente
                 <select id="order-customer" name="customer_id" required <?= aria_error_attributes($errors['customer_id'] ?? null, 'order-customer-error') ?>>
                     <option value="">Choisir</option>

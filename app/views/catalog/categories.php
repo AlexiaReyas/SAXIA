@@ -27,10 +27,10 @@
                     <td><?= (int) $category['product_count'] ?></td>
                     <td>
                         <a href="/categories/<?= (int) $category['id'] ?>/edit">Modifier</a>
-                        <?php if (in_array($_SESSION['role'] ?? '', ['vendeuse', 'admin'], true)): ?>
-                            <form method="post" action="/categories/<?= (int) $category['id'] ?>/delete" onsubmit="return confirm('Déplacer cette catégorie et ses sacs actifs dans la corbeille ?');">
+                        <?php if (($_SESSION['role'] ?? '') === 'admin'): ?>
+                            <form method="post" action="/categories/<?= (int) $category['id'] ?>/delete" onsubmit="return confirm('Déplacer cette catégorie et ses sacs dans la corbeille ?');">
                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
-                                <button type="submit">Archiver</button>
+                                <button type="submit">Mettre à la corbeille</button>
                             </form>
                         <?php endif; ?>
                     </td>

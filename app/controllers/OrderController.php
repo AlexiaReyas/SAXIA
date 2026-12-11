@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/models/OrderRepository.php';
 require_once dirname(__DIR__) . '/models/CatalogRepository.php';
-require_once dirname(__DIR__) . '/models/IdempotencyGuard.php';
-require_once dirname(__DIR__) . '/services/Mailer.php';
 
 final class OrderController
 {
@@ -24,6 +22,7 @@ final class OrderController
             forbidden('Aucun profil cliente n’est associé à ce compte.');
         }
         $search = $role === 'cliente' ? '' : trim((string) ($_GET['q'] ?? ''));
+        $lateOnly = $role !== 'cliente' && (string) ($_GET['late'] ?? '') === '1';
         $status = (string) ($_GET['status'] ?? '');
         $filterErrors = [];
         if ($status !== '' && !in_array($status, self::STATUSES, true)) {
@@ -61,13 +60,6 @@ final class OrderController
         }
         $categoryId = $validatedCategoryId === null ? null : (int) $validatedCategoryId;
 
-        $overdueInput = (string) ($_GET['overdue'] ?? '');
-        if (!in_array($overdueInput, ['', '1'], true)) {
-            $filterErrors['overdue'] = 'Filtre de retard invalide.';
-            $overdueInput = '';
-        }
-        $overdue = $overdueInput === '1';
-
         $sort = (string) ($_GET['sort'] ?? 'date');
         if (!in_array($sort, ['number', 'date', 'customer', 'status', 'payment', 'total'], true)) {
             $sort = 'date';
@@ -86,7 +78,7 @@ final class OrderController
             $dateFrom,
             $dateTo,
             $categoryId,
-            $overdue
+            $lateOnly
         );
         $pages = max(1, (int) ceil($total / $perPage));
         $page = min($page, $pages);
@@ -102,14 +94,14 @@ final class OrderController
                 $categoryId,
                 $sort,
                 $direction,
-                $overdue
+                $lateOnly
             ),
             'search' => $search,
             'status' => $status,
+            'lateOnly' => $lateOnly,
             'dateFrom' => $dateFromInput,
             'dateTo' => $dateToInput,
             'categoryId' => $categoryId,
-            'overdue' => $overdue,
             'categories' => $categories,
             'filterErrors' => $filterErrors,
             'sort' => $sort,
@@ -133,9 +125,9 @@ final class OrderController
             'customers' => $repository->customers(),
             'products' => $repository->products(),
             'selectedCustomerId' => $selectedCustomerId,
+            'submissionToken' => bin2hex(random_bytes(32)),
             'errors' => [],
             'old' => ['customer_id' => $selectedCustomerId, 'product_id' => [], 'quantity' => []],
-            'requestKey' => new_request_key(),
         ]);
     }
 
@@ -156,7 +148,6 @@ final class OrderController
             'cartCount' => is_array($_SESSION['cart'] ?? null) ? array_sum($_SESSION['cart']) : 0,
             'errors' => [],
             'old' => ['product_id' => [], 'quantity' => []],
-            'requestKey' => new_request_key(),
         ]);
     }
 
@@ -168,15 +159,6 @@ final class OrderController
         }
         if (!verify_csrf()) {
             Flight::halt(419, 'Session expirée');
-        }
-        $requestKey = IdempotencyGuard::validKey($_POST['request_key'] ?? null);
-        if ($requestKey === null) {
-            Flight::halt(400, 'Jeton de requête invalide.');
-        }
-        if (self::cartRequestWasProcessed($requestKey)) {
-            $_SESSION['flash'] = 'Cette demande a déjà été reçue.';
-            Flight::redirect('/cart');
-            return;
         }
         $productIds = $_POST['product_id'] ?? [];
         $quantities = $_POST['quantity'] ?? [];
@@ -248,12 +230,10 @@ final class OrderController
                 'cartCount' => is_array($existingCart) ? array_sum($existingCart) : 0,
                 'errors' => $errors,
                 'old' => $old,
-                'requestKey' => $requestKey,
             ]);
             return;
         }
         $_SESSION['cart'] = $cart;
-        self::rememberCartRequest($requestKey);
         $_SESSION['flash'] = 'Articles ajoutés au panier.';
         Flight::redirect('/cart');
     }
@@ -293,7 +273,6 @@ final class OrderController
             'items' => $items,
             'cartErrors' => $cartErrors,
             'oldQuantities' => $oldQuantities,
-            'requestKey' => new_request_key(),
         ]);
     }
 
@@ -302,15 +281,6 @@ final class OrderController
         require_role(['cliente']);
         if (!verify_csrf()) {
             Flight::halt(419, 'Session expirée');
-        }
-        $requestKey = IdempotencyGuard::validKey($_POST['request_key'] ?? null);
-        if ($requestKey === null) {
-            Flight::halt(400, 'Jeton de requête invalide.');
-        }
-        if (self::cartRequestWasProcessed($requestKey)) {
-            $_SESSION['flash'] = 'Cette demande a déjà été reçue.';
-            Flight::redirect('/cart');
-            return;
         }
         $productId = filter_var($_POST['product_id'] ?? null, FILTER_VALIDATE_INT);
         $quantity = filter_var($_POST['quantity'] ?? 1, FILTER_VALIDATE_INT);
@@ -343,7 +313,6 @@ final class OrderController
         }
         $cart[(string) $productId] = $currentQuantity + $quantity;
         $_SESSION['cart'] = $cart;
-        self::rememberCartRequest($requestKey);
         $_SESSION['flash'] = 'Sac ajouté au panier.';
         Flight::redirect('/cart');
     }
@@ -400,22 +369,17 @@ final class OrderController
         if (!verify_csrf()) {
             Flight::halt(419, 'Session expirée');
         }
-        $requestKey = IdempotencyGuard::validKey($_POST['request_key'] ?? null);
-        if ($requestKey === null) {
-            Flight::halt(400, 'Jeton de requête invalide.');
+        $submissionToken = self::validSubmissionToken($_POST['submission_token'] ?? null);
+        if ($submissionToken === null) {
+            Flight::halt(400, 'Jeton de soumission invalide. Rechargez le panier.');
         }
-        $actorKey = IdempotencyGuard::actorKey((int) $_SESSION['user_id']);
-        $existingOrderId = IdempotencyGuard::completed(
-            Database::connection(),
-            $actorKey,
-            'order.create',
-            $requestKey
-        );
-        if ($existingOrderId !== null) {
-            unset($_SESSION['cart']);
-            $_SESSION['flash'] = 'Cette commande a déjà été créée.';
-            Flight::redirect('/orders/' . $existingOrderId);
+        $completedOrders = $_SESSION['completed_order_tokens'] ?? [];
+        if (is_array($completedOrders) && isset($completedOrders[$submissionToken])) {
+            Flight::redirect('/orders/' . (int) $completedOrders[$submissionToken]);
             return;
+        }
+        if (!is_array($completedOrders)) {
+            $completedOrders = [];
         }
         $cart = $_SESSION['cart'] ?? [];
         if (!is_array($cart) || $cart === []) {
@@ -439,37 +403,21 @@ final class OrderController
                 (int) $_SESSION['customer_id'],
                 (int) $_SESSION['user_id'],
                 $items,
-                $requestKey,
-                $actorKey
+                $submissionToken
             );
         } catch (DomainException $exception) {
             $_SESSION['flash_error'] = $exception->getMessage();
             Flight::redirect('/cart');
             return;
         }
+        $completedOrders[$submissionToken] = $orderId;
+        if (count($completedOrders) > 20) {
+            array_shift($completedOrders);
+        }
+        $_SESSION['completed_order_tokens'] = $completedOrders;
         unset($_SESSION['cart']);
         $_SESSION['flash'] = 'Commande créée. Le stock est réservé; choisissez ensuite le paiement simulé.';
         Flight::redirect('/orders/' . $orderId);
-    }
-
-    private static function cartRequestWasProcessed(string $requestKey): bool
-    {
-        if (!is_array($_SESSION['cart_requests'] ?? null)) {
-            $_SESSION['cart_requests'] = [];
-        }
-        return isset($_SESSION['cart_requests'][$requestKey]);
-    }
-
-    private static function rememberCartRequest(string $requestKey): void
-    {
-        if (!is_array($_SESSION['cart_requests'] ?? null)) {
-            $_SESSION['cart_requests'] = [];
-        }
-        $_SESSION['cart_requests'][$requestKey] = time();
-        if (count($_SESSION['cart_requests']) > 100) {
-            asort($_SESSION['cart_requests']);
-            $_SESSION['cart_requests'] = array_slice($_SESSION['cart_requests'], -100, null, true);
-        }
     }
 
     private static function createForCustomerSelection(): void
@@ -477,21 +425,9 @@ final class OrderController
         if (!verify_csrf()) {
             Flight::halt(419, 'Session expirée');
         }
-        $requestKey = IdempotencyGuard::validKey($_POST['request_key'] ?? null);
-        if ($requestKey === null) {
-            Flight::halt(400, 'Jeton de requête invalide.');
-        }
-        $actorKey = IdempotencyGuard::actorKey((int) $_SESSION['user_id']);
-        $existingOrderId = IdempotencyGuard::completed(
-            Database::connection(),
-            $actorKey,
-            'order.create',
-            $requestKey
-        );
-        if ($existingOrderId !== null) {
-            $_SESSION['flash'] = 'Cette commande a déjà été créée.';
-            Flight::redirect('/orders/' . $existingOrderId);
-            return;
+        $submissionToken = self::validSubmissionToken($_POST['submission_token'] ?? null);
+        if ($submissionToken === null) {
+            Flight::halt(400, 'Jeton de soumission invalide. Rechargez le formulaire.');
         }
         $customerId = filter_var($_POST['customer_id'] ?? null, FILTER_VALIDATE_INT);
         if (!$customerId) {
@@ -510,14 +446,14 @@ final class OrderController
                         $_POST['quantity']
                     ) : [],
                 ],
-                'requestKey' => $requestKey,
+                'submissionToken' => $submissionToken,
             ]);
             return;
         }
-        self::createOrder((int) $customerId, $requestKey, $actorKey);
+        self::createOrder((int) $customerId, $submissionToken);
     }
 
-    private static function createOrder(int $customerId, string $requestKey, string $actorKey): void
+    private static function createOrder(int $customerId, string $submissionToken): void
     {
         $productIds = $_POST['product_id'] ?? [];
         $quantities = $_POST['quantity'] ?? [];
@@ -565,7 +501,7 @@ final class OrderController
                     'products' => (new OrderRepository())->products(),
                     'errors' => $errors,
                     'old' => $old,
-                    'requestKey' => $requestKey,
+                    'submissionToken' => $submissionToken,
                 ]);
             } else {
                 Flight::render('orders/form', [
@@ -573,7 +509,7 @@ final class OrderController
                     'products' => (new OrderRepository())->products(),
                     'errors' => $errors,
                     'old' => $old,
-                    'requestKey' => $requestKey,
+                    'submissionToken' => $submissionToken,
                 ]);
             }
             return;
@@ -583,8 +519,7 @@ final class OrderController
                 (int) $customerId,
                 (int) $_SESSION['user_id'],
                 $items,
-                $requestKey,
-                $actorKey
+                $submissionToken
             );
         } catch (DomainException $exception) {
             $errors = ['general' => $exception->getMessage()];
@@ -593,7 +528,7 @@ final class OrderController
                     'products' => (new OrderRepository())->products(),
                     'errors' => $errors,
                     'old' => $old,
-                    'requestKey' => $requestKey,
+                    'submissionToken' => $submissionToken,
                 ]);
             } else {
                 Flight::render('orders/form', [
@@ -601,13 +536,20 @@ final class OrderController
                     'products' => (new OrderRepository())->products(),
                     'errors' => $errors,
                     'old' => $old,
-                    'requestKey' => $requestKey,
+                    'submissionToken' => $submissionToken,
                 ]);
             }
             return;
         }
         $_SESSION['flash'] = 'Commande créée, stock mis à jour.';
         Flight::redirect('/orders/' . $orderId);
+    }
+
+    private static function validSubmissionToken(mixed $value): ?string
+    {
+        return is_string($value) && preg_match('/\A[a-f0-9]{64}\z/', $value) === 1
+            ? $value
+            : null;
     }
 
     public static function show(string $id): void
@@ -629,7 +571,7 @@ final class OrderController
         Flight::render('orders/show', [
             'order' => $order,
             'lines' => $repository->lines((int) $id),
-            'history' => $repository->statusHistory((int) $id),
+            'statusHistory' => $repository->statusHistory((int) $id),
             'statuses' => self::STATUSES,
             'paymentStatuses' => self::PAYMENT_STATUSES,
             'canManage' => in_array($role, ['vendeuse', 'admin'], true),
@@ -681,14 +623,8 @@ final class OrderController
             !in_array($paymentStatus, self::PAYMENT_STATUSES, true)) {
             Flight::halt(400, 'Statut invalide.');
         }
-        $repository = new OrderRepository();
-        $before = $repository->find((int) $id);
-        if ($before === null) {
-            Flight::notFound();
-            return;
-        }
         try {
-            $updated = $repository->updateStatus(
+            $updated = (new OrderRepository())->updateStatus(
                 (int) $id,
                 $status,
                 $paymentStatus,
@@ -704,24 +640,6 @@ final class OrderController
             return;
         }
         $_SESSION['flash'] = 'Statut de la commande mis à jour.';
-        if ($before['status'] !== $status) {
-            $recipient = $repository->notificationRecipient((int) $id);
-            if ($recipient !== null) {
-                try {
-                    Mailer::sendOrderStatusNotification(
-                        $recipient['email'],
-                        (int) $id,
-                        $status,
-                        $recipient['locale']
-                    );
-                    AuditLogger::record('order.status_notification_sent', 'order', (int) $id);
-                } catch (Throwable $exception) {
-                    error_log('Order status notification failed: ' . $exception->getMessage());
-                    AuditLogger::record('order.status_notification_failed', 'order', (int) $id);
-                    $_SESSION['flash_error'] = 'Le statut est enregistré, mais l’e-mail de suivi n’a pas pu être envoyé.';
-                }
-            }
-        }
         Flight::redirect('/orders/' . (int) $id);
     }
 }

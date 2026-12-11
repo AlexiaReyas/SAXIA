@@ -39,9 +39,8 @@
                         <p class="product-price"><?= number_format((int) $product['price_ariary'], 0, ',', ' ') ?> Ar</p>
                         <p>En stock : <?= (int) $product['stock'] ?></p>
                         <?php if ($currentRole === 'cliente'): ?>
-                            <form method="post" action="/cart/items" data-network-resilient>
+                            <form method="post" action="/cart/items">
                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
-                                <input type="hidden" name="request_key" value="<?= htmlspecialchars(new_request_key(), ENT_QUOTES, 'UTF-8') ?>">
                                 <input type="hidden" name="product_id" value="<?= (int) $product['id'] ?>">
                                 <label>Quantité
                                     <input type="number" name="quantity" min="1" max="<?= (int) $product['stock'] ?>" value="1">

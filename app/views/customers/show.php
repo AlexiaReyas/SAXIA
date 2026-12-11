@@ -57,11 +57,11 @@
         <?php if ($orders): ?><a class="button button-secondary" href="/orders/create?customer_id=<?= (int) $customer['id'] ?>">Créer une commande</a><?php endif; ?>
         <a href="/customers">Retour à la liste</a>
     </p>
-    <?php if (in_array($_SESSION['role'] ?? '', ['vendeuse', 'admin'], true)): ?>
+    <?php if (($_SESSION['role'] ?? '') === 'admin'): ?>
         <form method="post" action="/customers/<?= (int) $customer['id'] ?>/delete"
               onsubmit="return confirm('Déplacer cette cliente dans la corbeille ?');">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
-            <button type="submit">Archiver la cliente</button>
+            <button type="submit">Mettre à la corbeille</button>
         </form>
     <?php endif; ?>
 <?php require APP_VIEW_PATH . '/partials/footer.php'; ?>

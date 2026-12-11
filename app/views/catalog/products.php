@@ -72,10 +72,10 @@
                     <td><?= (int) $product['stock'] ?></td>
                     <td>
                         <a href="/products/<?= (int) $product['id'] ?>/edit">Modifier</a>
-                        <?php if (in_array($_SESSION['role'] ?? '', ['vendeuse', 'admin'], true)): ?>
+                        <?php if (($_SESSION['role'] ?? '') === 'admin'): ?>
                             <form method="post" action="/products/<?= (int) $product['id'] ?>/delete" onsubmit="return confirm('Déplacer ce sac dans la corbeille ?');">
                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
-                                <button type="submit">Archiver</button>
+                                <button type="submit">Mettre à la corbeille</button>
                             </form>
                         <?php endif; ?>
                     </td>

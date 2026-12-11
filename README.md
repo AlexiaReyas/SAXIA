@@ -52,7 +52,7 @@ Saxia vend ses sacs d'abord via une page Facebook. Les commandes arrivent par me
 | Gérer les sacs, les types et les stocks | non | non | oui | oui |
 | Voir le tableau de bord | non | non | oui | oui |
 | Gérer les comptes et les droits | non | non | non | oui |
-| Supprimer définitivement clientes, sacs ou catégories | non | non | non | oui |
+| Gérer la corbeille (restaurer ou supprimer définitivement clientes, sacs ou catégories) | non | non | non | oui |
 
 > Règle importante : une cliente ne voit **que ses propres données**. Les droits sont vérifiés côté serveur sur chaque route, pas seulement en cachant les boutons. Test prévu : changer l'identifiant dans l'adresse pour tenter d'ouvrir la commande d'une autre cliente.
 
@@ -74,15 +74,24 @@ Saxia vend ses sacs d'abord via une page Facebook. Les commandes arrivent par me
 - [x] Photos produit enregistrées sous un nom aléatoire après validation serveur
 - [x] Panier en session serveur et parcours de paiement explicitement simulé
 
-**Niveau 3, avancé** *(optionnel)*
+**Niveau 3, avancé**
 - [x] Mot de passe oublié et réinitialisation par e-mail (SMTP configurable)
-- [x] Vérification de l'adresse e-mail à l'inscription, avec jeton à usage unique expirant après 24 heures
+- [x] Vérification d’adresse e-mail par jeton expirant et à usage unique (SMTP configurable)
 - [x] Journal d’audit des actions
-- [x] Historique des changements de statut des commandes
-- [x] Corbeille administrateur : archivage, restauration unitaire et suppression définitive contrôlée
-- [x] Préférences de langue (français/anglais) et de notifications de commande
-- [x] Alertes de stock bas et de commandes en retard
-- [x] Reprise manuelle des envois après une erreur réseau, avec protection contre les doublons sur les parcours de création
+- [x] Corbeille, restauration individuelle et suppression définitive réservée à l’admin
+- [x] Alertes de stock bas (seuil 5) et de commandes ouvertes datant d’au moins 7 jours
+- [x] Préférences persistées par compte : langue français/anglais et notifications du tableau de bord
+- [x] Historique des changements de statut de commande
+- [x] Message hors ligne et réessai idempotent pour la création d’une commande
+
+### Vérifications restantes avant validation finale
+
+- [ ] Installer PHP et exécuter les scripts `tests/*.php`, dont les tests ajoutés pour la corbeille, les préférences et les réessais de commande.
+- [ ] Configurer un serveur SMTP de test et vérifier l’inscription, la vérification d’adresse et la réinitialisation de mot de passe.
+- [ ] Tester dans un navigateur la perte de connexion pendant une soumission, la conservation de la saisie et la reprise.
+- [ ] Vérifier les préférences après reconnexion dans un autre navigateur et relire les écrans en français/anglais.
+- [ ] Refaire les contrôles d’accès, notamment corbeille, journal d’audit, préférences et isolation des commandes clientes.
+- [ ] Faire la revue responsive sur téléphone et ordinateur avec les deux membres du binôme.
 
 ## Installation
 
@@ -111,15 +120,11 @@ php -S localhost:8000 -t public
 
 Ouvrir ensuite <http://localhost:8000> dans le navigateur.
 
-### Configuration SMTP
+### Configuration SMTP pour les réinitialisations
 
-Le formulaire de mot de passe oublié est disponible à `/forgot-password`. La confirmation d'adresse à l'inscription et les notifications de statut utilisent aussi SMTP. Pour envoyer ces messages, définir les variables d’environnement avant de lancer PHP : `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_ENCRYPTION` (`tls` ou `ssl`), `MAIL_FROM_EMAIL`, et éventuellement `MAIL_FROM_NAME` et `SAXIA_BASE_URL`. Les identifiants SMTP ne doivent jamais être ajoutés au dépôt. Sans ces variables, l’application signale explicitement que l’envoi n’est pas configuré; une inscription reste créée mais ne peut pas se connecter avant confirmation.
+Le formulaire de mot de passe oublié est disponible à `/forgot-password`; la vérification d’adresse est demandée à l’inscription. Pour envoyer les liens, définir les variables d’environnement avant de lancer PHP : `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_ENCRYPTION` (`tls` ou `ssl`), `MAIL_FROM_EMAIL`, et éventuellement `MAIL_FROM_NAME` et `SAXIA_BASE_URL`. Les identifiants SMTP ne doivent jamais être ajoutés au dépôt. Sans ces variables, l’application indique explicitement que l’envoi n’est pas configuré et les comptes non vérifiés ne peuvent pas se connecter.
 
-Les jetons de confirmation et de réinitialisation sont stockés sous forme hachée, expirent et ne sont utilisables qu'une fois. Le journal d’audit est consultable uniquement par un Admin à `/admin/audit`. Il enregistre les actions et identifiants d’entités, mais ni les mots de passe, ni les jetons.
-
-Les préférences (langue française ou anglaise et notifications de commande facultatives) sont enregistrées par compte dans `user_preferences`. Les alertes du tableau de bord utilisent un seuil de stock bas de 5 unités et signalent les commandes ouvertes depuis plus de 3 jours.
-
-Les formulaires de création et de commande concernés affichent l’état réseau, conservent la saisie et proposent une nouvelle tentative. Des clés d’idempotence empêchent la répétition de créer un second compte, une seconde cliente ou une seconde commande; les ajouts au panier sont également dédupliqués dans la session. Cette reprise est une amélioration de robustesse, pas un mode hors ligne : aucune action n'est mise en file sans connexion.
+Le journal d’audit est consultable uniquement par un Admin à `/admin/audit`. Il enregistre les actions et identifiants d’entités, mais ni les mots de passe, ni les jetons de réinitialisation ou de vérification. La corbeille est disponible à `/admin/trash`. La suppression définitive est bloquée tant que l’élément a des dépendances. Une catégorie supprimée déplace également ses sacs dans la corbeille; restaurer la catégorie ne restaure pas automatiquement ces sacs. Une commande est considérée en retard si elle n’est ni livrée ni annulée et si sa date de création remonte à au moins 7 jours.
 
 Les sessions sont limitées à 30 minutes d’inactivité et 8 heures au total; le cookie est HTTP-only, SameSite=Lax et Secure sur HTTPS. Ce sont des choix de projet à réévaluer selon le contexte d’hébergement, suivant les recommandations OWASP sur les délais d’expiration.
 
@@ -205,13 +210,11 @@ Le schéma complet (attributs, types, clés, contraintes) est dans `docs/` et da
 - **Paiement :** aucune API Mobile Money n’est intégrée. Le bouton de paiement est une simulation pédagogique, sans contact opérateur ni transfert d’argent. En production, seule une confirmation fiable du paiement permettra à la vendeuse de passer la commande en préparation; cette règle est vérifiée côté serveur.
 - **Stock réservé :** le stock est réservé à la validation de la commande. L’annulation d’une commande non livrée restitue les quantités. Une commande non payée peut donc rester en attente jusqu’à son annulation; l’expiration automatique n’est pas incluse.
 - **Photos :** type MIME réel vérifié avec `fileinfo` et `getimagesize()`, taille contrôlée côté serveur, nom cryptographiquement aléatoire et chemin relatif enregistré en base. Le navigateur ne décide ni du type ni du nom du fichier.
-- **Suppression :** la vendeuse peut archiver les clientes, sacs et catégories; seule l’admin peut restaurer ou supprimer définitivement depuis la corbeille. La suppression définitive est refusée si l'élément a des données liées (compte ou commande pour une cliente, ligne de commande pour un sac, sac pour une catégorie). La purge est manuelle, sans délai automatique. La restauration est unitaire : réactiver une catégorie ne restaure pas automatiquement ses sacs, et restaurer un sac exige une catégorie active.
+- **Suppression :** la vendeuse peut gérer les clientes, sacs et catégories, mais seule l’admin peut les supprimer définitivement. Une cliente ayant un compte ou une commande, un sac présent dans une ligne de commande, ou une catégorie contenant des sacs ne peut pas être supprimé. Ces règles préservent les comptes et l’historique commercial; les lignes déjà archivées par `deleted_at` restent exclues des listes.
 - **Données de démonstration :** `seed.sql` contient des sacs fictifs, pas les vrais modèles de la boutique.
 - **Hébergement :** non choisi pour l'instant, l'application tourne en local.
 - **Droits des rôles :** les contrôles sont côté serveur; le test complet de chaque rôle et de l’isolation cliente reste à effectuer.
-- **E-mails :** la confirmation d'adresse, la réinitialisation et les notifications sont implémentées, mais leur livraison réelle reste à vérifier avec un serveur SMTP configuré; aucun identifiant SMTP n'est fourni dans le dépôt.
-- **Données anciennes :** la migration considère les comptes déjà présents comme vérifiés afin de ne pas les bloquer; les nouveaux comptes doivent confirmer leur adresse.
-- **Réseau :** l'interface de reprise a été vérifiée avec un échec réseau simulé et les clés d'idempotence avec les tests automatisés. Un essai manuel sur un téléphone et une coupure réelle pendant un envoi restent à faire.
+- **Mot de passe oublié :** le parcours est implémenté, mais l’envoi e-mail exige une configuration SMTP qui n’est pas fournie dans le dépôt.
 - **Interface :** les maquettes, personas et parcours sont documentés; les tests avec deux personnes réelles et les contrôles visuels sur appareils restent à réaliser. Aucun résultat de test utilisateur n’est inventé.
 
 ## Règles de travail

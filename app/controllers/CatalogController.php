@@ -120,7 +120,7 @@ final class CatalogController
 
     public static function deleteCategory(string $id): void
     {
-        require_role(['vendeuse', 'admin']);
+        require_role(['admin']);
         if (!verify_csrf()) {
             Flight::halt(419, 'Session expirée');
         }
@@ -128,9 +128,9 @@ final class CatalogController
             Flight::notFound();
             return;
         }
-        AuditLogger::record('category.archived', 'category', (int) $id);
-        $_SESSION['flash'] = 'Catégorie et sacs actifs déplacés dans la corbeille.';
-        Flight::redirect('/categories');
+        AuditLogger::record('category.deleted', 'category', (int) $id);
+        $_SESSION['flash'] = 'Catégorie et sacs associés déplacés dans la corbeille.';
+        Flight::redirect('/admin/trash');
     }
 
     public static function products(): void
@@ -323,7 +323,7 @@ final class CatalogController
         return 'uploads/products/' . $filename;
     }
 
-    public static function removeProductImage(string $imagePath): void
+    private static function removeProductImage(string $imagePath): void
     {
         if (!preg_match('/\Auploads\/products\/[a-f0-9]{32}\.(?:jpg|png|webp)\z/', $imagePath)) {
             return;
@@ -336,16 +336,22 @@ final class CatalogController
 
     public static function deleteProduct(string $id): void
     {
-        require_role(['vendeuse', 'admin']);
+        require_role(['admin']);
         if (!verify_csrf()) {
             Flight::halt(419, 'Session expirée');
         }
-        if (!(new CatalogRepository())->deactivateProduct((int) $id)) {
+        $repository = new CatalogRepository();
+        $product = $repository->product((int) $id);
+        if ($product === null) {
             Flight::notFound();
             return;
         }
-        AuditLogger::record('product.archived', 'product', (int) $id);
+        if (!$repository->deactivateProduct((int) $id)) {
+            Flight::notFound();
+            return;
+        }
+        AuditLogger::record('product.deleted', 'product', (int) $id);
         $_SESSION['flash'] = 'Sac déplacé dans la corbeille.';
-        Flight::redirect('/products');
+        Flight::redirect('/admin/trash');
     }
 }

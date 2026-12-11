@@ -93,27 +93,16 @@ $orderId = 0;
 $testPassword = 'ScenarioPassword!2026';
 $newPassword = 'ScenarioUpdated!2026';
 $testEmail = 'scenario-' . bin2hex(random_bytes(5)) . '@example.test';
-$registrationRequestKey = bin2hex(random_bytes(32));
-$customerRequestKey = bin2hex(random_bytes(32));
-$orderRequestKey = bin2hex(random_bytes(32));
 
 scenarioStep('Recréation du schéma et du seed fictif', static function () use ($pdo): void {
-    $tables = $pdo->query(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
-    )->fetchAll(PDO::FETCH_COLUMN);
+    $tableCount = (int) $pdo->query(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+    )->fetchColumn();
     $productNames = $pdo->query('SELECT name FROM products ORDER BY name')->fetchAll(PDO::FETCH_COLUMN);
     $expectedNames = ['Saxia Étoile', 'Saxia Nuit', 'Saxia Rose', 'Saxia Voyage'];
     sort($productNames, SORT_STRING);
     sort($expectedNames, SORT_STRING);
-    $requiredTables = [
-        'customers', 'users', 'categories', 'products', 'orders', 'order_lines',
-        'password_reset_tokens', 'email_verification_tokens', 'user_preferences',
-        'order_status_history', 'idempotency_requests', 'audit_logs',
-    ];
-    scenarioAssert(
-        array_diff($requiredTables, $tables) === [],
-        'Le schéma ne contient pas toutes les tables nécessaires au scénario.'
-    );
+    scenarioAssert($tableCount === 12, 'Le schéma ne contient pas les douze tables attendues.');
     scenarioAssert(
         $productNames === $expectedNames,
         'Le seed ne contient pas exactement les sacs fictifs attendus.'
@@ -125,13 +114,14 @@ scenarioStep('Inscription et hachage du mot de passe', static function () use (
     &$registeredCustomerId,
     $testEmail,
     $testPassword,
-    $registrationRequestKey,
     $csrfToken,
     $pdo
 ): void {
+    foreach (['SMTP_HOST', 'SMTP_PORT', 'SMTP_USERNAME', 'SMTP_PASSWORD', 'MAIL_FROM_EMAIL'] as $name) {
+        putenv($name);
+    }
     $_POST = [
         'csrf_token' => $csrfToken,
-        'request_key' => $registrationRequestKey,
         'email' => $testEmail,
         'first_name' => 'Scenario',
         'last_name' => 'Client',
@@ -141,29 +131,43 @@ scenarioStep('Inscription et hachage du mot de passe', static function () use (
     Flight::$redirectUrl = null;
     AuthController::register();
 
-    $query = $pdo->prepare('SELECT id, password_hash, customer_id FROM users WHERE email = :email');
+    $query = $pdo->prepare('SELECT id, password_hash, customer_id, email_verified_at FROM users WHERE email = :email');
     $query->execute(['email' => $testEmail]);
     $user = $query->fetch();
     scenarioAssert(is_array($user), 'Le compte inscrit est introuvable.');
     scenarioAssert(password_verify($testPassword, $user['password_hash']), 'Le mot de passe n’est pas haché correctement.');
+    scenarioAssert($user['email_verified_at'] === null, 'Le compte devrait attendre la vérification de son adresse.');
     scenarioAssert(Flight::$redirectUrl === '/login', 'L’inscription ne redirige pas vers la connexion.');
     $registeredUserId = (int) $user['id'];
     $registeredCustomerId = (int) $user['customer_id'];
-    $verificationToken = EmailVerificationService::issue($registeredUserId);
-    scenarioAssert(
-        EmailVerificationService::verify($verificationToken) === $registeredUserId,
-        'Le jeton d’inscription n’a pas confirmé l’adresse.'
+});
+
+scenarioStep('Vérification de l’adresse avec un jeton à usage unique', static function () use (
+    &$registeredUserId,
+    $csrfToken,
+    $pdo
+): void {
+    $token = bin2hex(random_bytes(32));
+    $pdo->prepare('DELETE FROM email_verification_tokens WHERE user_id = :user_id')
+        ->execute(['user_id' => $registeredUserId]);
+    $insert = $pdo->prepare(
+        "INSERT INTO email_verification_tokens (user_id, token_hash, expires_at)
+         VALUES (:user_id, :token_hash, datetime('now', '+1 hour'))"
     );
-    scenarioAssert(
-        EmailVerificationService::verify($verificationToken) === null,
-        'Le jeton de confirmation a pu être réutilisé.'
-    );
-    $userCount = (int) $pdo->query('SELECT COUNT(*) FROM users')->fetchColumn();
-    AuthController::register();
-    scenarioAssert(
-        (int) $pdo->query('SELECT COUNT(*) FROM users')->fetchColumn() === $userCount,
-        'La répétition de l’inscription a créé un second compte.'
-    );
+    $insert->execute([
+        'user_id' => $registeredUserId,
+        'token_hash' => hash('sha256', $token),
+    ]);
+    $_POST = ['csrf_token' => $csrfToken, 'token' => $token];
+    AuthController::verifyEmail();
+    $verifiedAt = $pdo->query(
+        'SELECT email_verified_at FROM users WHERE id = ' . (int) $registeredUserId
+    )->fetchColumn();
+    $usedAt = $pdo->query(
+        'SELECT used_at FROM email_verification_tokens WHERE user_id = ' . (int) $registeredUserId
+    )->fetchColumn();
+    scenarioAssert(is_string($verifiedAt) && $verifiedAt !== '', 'L’adresse n’a pas été vérifiée.');
+    scenarioAssert(is_string($usedAt) && $usedAt !== '', 'Le jeton n’a pas été consommé.');
 });
 
 scenarioStep('Refus serveur du formulaire cliente invalide', static function () use ($csrfToken, $pdo): void {
@@ -172,7 +176,6 @@ scenarioStep('Refus serveur du formulaire cliente invalide', static function () 
     $before = (int) $pdo->query('SELECT COUNT(*) FROM customers')->fetchColumn();
     $_POST = [
         'csrf_token' => $csrfToken,
-        'request_key' => bin2hex(random_bytes(32)),
         'first_name' => 'Formulaire',
         'last_name' => 'Invalide',
         'email' => 'lanto@demo.test',
@@ -191,37 +194,9 @@ scenarioStep('Refus serveur du formulaire cliente invalide', static function () 
     );
 });
 
-scenarioStep('Nouvelle tentative cliente sans création en double', static function () use (
-    $csrfToken,
-    $customerRequestKey,
-    $pdo
-): void {
-    $_SESSION['role'] = 'vendeuse';
-    $_SESSION['user_id'] = 2;
-    $_POST = [
-        'csrf_token' => $csrfToken,
-        'request_key' => $customerRequestKey,
-        'first_name' => 'Cliente',
-        'last_name' => 'Idempotente',
-        'email' => 'customer-' . bin2hex(random_bytes(5)) . '@example.test',
-        'phone' => '',
-        'address' => '',
-    ];
-    CustomerController::create();
-    $firstRedirect = Flight::$redirectUrl;
-    $customerCount = (int) $pdo->query('SELECT COUNT(*) FROM customers')->fetchColumn();
-    CustomerController::create();
-    scenarioAssert(Flight::$redirectUrl === $firstRedirect, 'La nouvelle tentative n’a pas repris la même cliente.');
-    scenarioAssert(
-        (int) $pdo->query('SELECT COUNT(*) FROM customers')->fetchColumn() === $customerCount,
-        'La nouvelle tentative a créé une cliente en double.'
-    );
-});
-
 scenarioStep('Création d’une commande avec deux lignes', static function () use (
     &$orderId,
     $registeredCustomerId,
-    $orderRequestKey,
     $csrfToken,
     $pdo
 ): void {
@@ -229,7 +204,7 @@ scenarioStep('Création d’une commande avec deux lignes', static function () u
     $_SESSION['user_id'] = 2;
     $_POST = [
         'csrf_token' => $csrfToken,
-        'request_key' => $orderRequestKey,
+        'submission_token' => bin2hex(random_bytes(32)),
         'customer_id' => (string) $registeredCustomerId,
         'product_id' => ['1', '2', ''],
         'quantity' => ['1', '1', ''],
@@ -247,71 +222,8 @@ scenarioStep('Création d’une commande avec deux lignes', static function () u
     )->fetchColumn();
     scenarioAssert((int) $order['total_ariary'] === 137000, 'Le total ne correspond pas aux deux prix copiés.');
     scenarioAssert($lineCount === 2, 'La commande ne contient pas exactement deux lignes.');
-    $stockBeforeRetry = (int) $pdo->query('SELECT stock FROM products WHERE id = 1')->fetchColumn();
-    $orderCountBeforeRetry = (int) $pdo->query('SELECT COUNT(*) FROM orders')->fetchColumn();
-    OrderController::create();
-    scenarioAssert(
-        Flight::$redirectUrl === '/orders/' . $orderId,
-        'La nouvelle tentative n’a pas repris la même commande.'
-    );
-    scenarioAssert(
-        (int) $pdo->query('SELECT stock FROM products WHERE id = 1')->fetchColumn() === $stockBeforeRetry,
-        'La nouvelle tentative a réservé le stock une seconde fois.'
-    );
-    scenarioAssert(
-        (int) $pdo->query('SELECT COUNT(*) FROM orders')->fetchColumn() === $orderCountBeforeRetry,
-        'La nouvelle tentative a créé une seconde commande.'
-    );
     $pdo->prepare('UPDATE orders SET created_at = :created_at WHERE id = :id')
         ->execute(['created_at' => date('Y-m-d') . ' 12:00:00', 'id' => $orderId]);
-});
-
-scenarioStep('Nouvel essai du panier et du paiement sans doublon', static function () use (
-    $registeredUserId,
-    $registeredCustomerId,
-    $csrfToken,
-    $pdo
-): void {
-    $_SESSION['role'] = 'cliente';
-    $_SESSION['user_id'] = $registeredUserId;
-    $_SESSION['customer_id'] = $registeredCustomerId;
-    $_SESSION['cart'] = [];
-    $cartRequestKey = bin2hex(random_bytes(32));
-    $_POST = [
-        'csrf_token' => $csrfToken,
-        'request_key' => $cartRequestKey,
-        'product_id' => '3',
-        'quantity' => '1',
-    ];
-    OrderController::addToCart();
-    OrderController::addToCart();
-    scenarioAssert(
-        (int) ($_SESSION['cart']['3'] ?? 0) === 1,
-        'La répétition de l’ajout au panier a augmenté la quantité.'
-    );
-
-    $checkoutRequestKey = bin2hex(random_bytes(32));
-    $_POST = ['csrf_token' => $csrfToken, 'request_key' => $checkoutRequestKey];
-    OrderController::checkout();
-    $firstOrderRedirect = Flight::$redirectUrl;
-    preg_match('~\A/orders/(\d+)\z~', (string) $firstOrderRedirect, $matches);
-    $createdOrderId = (int) ($matches[1] ?? 0);
-    $orderCount = (int) $pdo->query('SELECT COUNT(*) FROM orders')->fetchColumn();
-    $stock = (int) $pdo->query('SELECT stock FROM products WHERE id = 3')->fetchColumn();
-    OrderController::checkout();
-    scenarioAssert($createdOrderId > 0, 'La validation du panier n’a pas créé de commande.');
-    scenarioAssert(
-        Flight::$redirectUrl === $firstOrderRedirect,
-        'La nouvelle tentative de validation n’a pas repris la même commande.'
-    );
-    scenarioAssert(
-        (int) $pdo->query('SELECT COUNT(*) FROM orders')->fetchColumn() === $orderCount,
-        'La nouvelle tentative de validation a créé une commande en double.'
-    );
-    scenarioAssert(
-        (int) $pdo->query('SELECT stock FROM products WHERE id = 3')->fetchColumn() === $stock,
-        'La nouvelle tentative de validation a réservé le stock une seconde fois.'
-    );
 });
 
 scenarioStep('Filtrage et tri de la liste des commandes', static function () use (
@@ -329,12 +241,8 @@ scenarioStep('Filtrage et tri de la liste des commandes', static function () use
     Flight::$lastRender = null;
     OrderController::index();
     $filtered = Flight::$lastRender['data']['orders'] ?? [];
-    $filteredOrderIds = array_map('intval', array_column($filtered, 'id'));
-    scenarioAssert(count($filtered) === 2, 'Le filtre ne retourne pas les commandes créées pour le scénario.');
-    scenarioAssert(
-        in_array($orderId, $filteredOrderIds, true),
-        'Le filtre ne retourne pas la commande de deux lignes du scénario.'
-    );
+    scenarioAssert(count($filtered) === 1, 'Le filtre ne retourne pas la commande du scénario uniquement.');
+    scenarioAssert((int) $filtered[0]['id'] === $orderId, 'Le filtre a retourné une autre commande.');
 
     $sorted = (new OrderRepository($pdo))->paginate('', '', 20, 0, null, null, null, null, 'total', 'desc');
     $totals = array_map('intval', array_column($sorted, 'total_ariary'));
@@ -344,18 +252,6 @@ scenarioStep('Filtrage et tri de la liste des commandes', static function () use
     }
     scenarioAssert($descending, 'La liste triée par total n’est pas en ordre décroissant.');
     scenarioAssert($registeredCustomerId > 0, 'Le profil cliente n’a pas été conservé.');
-});
-
-scenarioStep('Historique visible après changement de statut', static function () use ($orderId): void {
-    $_SESSION['role'] = 'vendeuse';
-    $_SESSION['user_id'] = 2;
-    scenarioAssert(
-        (new OrderRepository())->updateStatus($orderId, 'confirme', 'non_paye', 2),
-        'Le statut n’a pas été modifié.'
-    );
-    $history = (new OrderRepository())->statusHistory($orderId);
-    scenarioAssert(count($history) === 2, 'L’historique ne contient pas la création et le changement.');
-    scenarioAssert($history[0]['to_status'] === 'confirme', 'Le nouveau statut n’est pas affiché en premier.');
 });
 
 scenarioStep('Refus d’une action réservée à l’admin', static function () use (
@@ -374,7 +270,18 @@ scenarioStep('Refus d’une action réservée à l’admin', static function () 
     throw new RuntimeException('Une cliente a pu appeler la suppression réservée à l’admin.');
 });
 
-scenarioStep('Confirmation et suppression définitive sans dépendance', static function () use (
+scenarioStep('Accès admin requis pour la corbeille', static function (): void {
+    $_SESSION['role'] = 'cliente';
+    try {
+        TrashController::index();
+    } catch (ScenarioHalt $halt) {
+        scenarioAssert($halt->status === 403, 'La corbeille n’a pas refusé l’accès au rôle cliente.');
+        return;
+    }
+    throw new RuntimeException('Une cliente a pu consulter la corbeille.');
+});
+
+scenarioStep('Mise à la corbeille, restauration et suppression définitive', static function () use (
     $csrfToken,
     $pdo,
     $root
@@ -397,7 +304,19 @@ scenarioStep('Confirmation et suppression définitive sans dépendance', static 
     $_POST = ['csrf_token' => $csrfToken];
     CustomerController::delete((string) $customerId);
     scenarioAssert($repository->find($customerId) === null, 'La cliente sans dépendance n’a pas été supprimée.');
-    scenarioAssert(Flight::$redirectUrl === '/customers', 'La suppression réussie ne redirige pas vers la liste.');
+    scenarioAssert(Flight::$redirectUrl === '/admin/trash', 'La cliente n’a pas été envoyée vers la corbeille.');
+    scenarioAssert(
+        $pdo->query('SELECT deleted_at FROM customers WHERE id = ' . $customerId)->fetchColumn() !== false,
+        'La cliente n’a pas été conservée avec deleted_at.'
+    );
+    TrashController::restore('customer', (string) $customerId);
+    scenarioAssert($repository->find($customerId) !== null, 'La cliente n’a pas été restaurée.');
+    CustomerController::delete((string) $customerId);
+    TrashController::permanentlyDelete('customer', (string) $customerId);
+    scenarioAssert(
+        $pdo->query('SELECT 1 FROM customers WHERE id = ' . $customerId)->fetchColumn() === false,
+        'La suppression définitive n’a pas effacé la cliente sans dépendance.'
+    );
 });
 
 scenarioStep('Tableau de bord avec indicateurs et graphique', static function () use ($orderId): void {

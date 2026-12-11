@@ -34,6 +34,23 @@
     </table>
     </div>
     <p>Statut : <?= htmlspecialchars(ucfirst(str_replace('_', ' ', $order['status']))) ?></p>
+    <section aria-labelledby="order-status-history-title">
+        <h2 id="order-status-history-title">Historique des statuts</h2>
+        <?php if (!$statusHistory): ?>
+            <p>Aucun changement de statut enregistré.</p>
+        <?php else: ?>
+            <ol>
+                <?php foreach ($statusHistory as $history): ?>
+                    <li><?= htmlspecialchars(ucfirst(str_replace('_', ' ', $history['status'])), ENT_QUOTES, 'UTF-8') ?>
+                        — <?= htmlspecialchars($history['changed_at'], ENT_QUOTES, 'UTF-8') ?>
+                        <?php if (!empty($history['changed_by_role'])): ?>
+                            (par <?= htmlspecialchars(ucfirst($history['changed_by_role']), ENT_QUOTES, 'UTF-8') ?>)
+                        <?php endif; ?>
+                    </li>
+                <?php endforeach; ?>
+            </ol>
+        <?php endif; ?>
+    </section>
     <p>Paiement : <?= htmlspecialchars(ucfirst(str_replace('_', ' ', $order['payment_status']))) ?></p>
     <?php if ($order['payment_status'] !== 'paye'): ?>
         <p class="form-hint">Le paiement Mobile Money est simulé et confirmé manuellement hors de l’application. La préparation et la livraison restent bloquées avant sa confirmation.</p>
@@ -78,29 +95,6 @@
             <button type="submit">Mettre à jour</button>
         </form>
     <?php endif; ?>
-    <section aria-labelledby="order-history-title">
-        <h2 id="order-history-title">Historique des statuts</h2>
-        <?php if (!$history): ?>
-            <p>Aucun changement de statut enregistré.</p>
-        <?php else: ?>
-            <div class="table-wrap">
-                <table>
-                    <thead><tr><th>Date</th><th>Ancien statut</th><th>Nouveau statut</th><th>Paiement</th><th>Modifié par</th></tr></thead>
-                    <tbody>
-                    <?php foreach ($history as $entry): ?>
-                        <tr>
-                            <td><?= htmlspecialchars($entry['created_at']) ?></td>
-                            <td><?= htmlspecialchars($entry['from_status'] === null ? 'Création' : ucfirst(str_replace('_', ' ', $entry['from_status']))) ?></td>
-                            <td><?= htmlspecialchars(ucfirst(str_replace('_', ' ', $entry['to_status']))) ?></td>
-                            <td><?= htmlspecialchars(ucfirst(str_replace('_', ' ', $entry['from_payment_status'] ?? '—'))) ?> → <?= htmlspecialchars(ucfirst(str_replace('_', ' ', $entry['to_payment_status']))) ?></td>
-                            <td><?= htmlspecialchars($entry['actor_email'] ?? 'Système') ?></td>
-                        </tr>
-                    <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </div>
-        <?php endif; ?>
-    </section>
     <a href="/orders">Retour aux commandes</a>
 <?php require APP_VIEW_PATH . '/partials/footer.php'; ?>
 </body>

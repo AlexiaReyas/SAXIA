@@ -21,6 +21,22 @@
 </footer>
 <script>
     (function () {
+        document.documentElement.lang = <?= json_encode($language ?? 'fr', JSON_THROW_ON_ERROR) ?>;
+        var connectionStatus = document.createElement('p');
+        connectionStatus.setAttribute('role', 'status');
+        connectionStatus.setAttribute('aria-live', 'polite');
+        connectionStatus.className = 'saxia-flash';
+        connectionStatus.hidden = navigator.onLine;
+        connectionStatus.textContent = 'Vous êtes hors ligne. Les formulaires seront conservés jusqu’au rétablissement du réseau.';
+        var main = document.querySelector('main');
+        if (main) main.parentNode.insertBefore(connectionStatus, main);
+        window.addEventListener('offline', function () {
+            connectionStatus.hidden = false;
+        });
+        window.addEventListener('online', function () {
+            connectionStatus.hidden = true;
+        });
+
         document.querySelectorAll('form[data-debounce-search]').forEach(function (form) {
             var search = form.querySelector('input[type="search"]');
             if (!search) return;
@@ -47,121 +63,83 @@
             });
         }
 
-        function showFormResponse(markup) {
-            document.open();
-            document.write(markup);
-            document.close();
-        }
+        document.addEventListener('submit', function (event) {
+            var form = event.target;
+            if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-network-retry')) return;
+            event.preventDefault();
+            if (form.dataset.networkSending === 'true') return;
 
-        document.querySelectorAll('form[data-network-resilient]').forEach(function (form) {
             var submitButton = form.querySelector('button[type="submit"], input[type="submit"]');
-            if (!submitButton) return;
-
-            var originalLabel = submitButton instanceof HTMLInputElement
-                ? submitButton.value
-                : submitButton.textContent;
-            var status = document.createElement('p');
-            status.className = 'network-submit-status';
-            status.setAttribute('role', 'status');
-            status.setAttribute('aria-live', 'polite');
-            status.hidden = true;
-            var retry = document.createElement('button');
-            retry.type = 'button';
-            retry.className = 'button-secondary';
-            retry.textContent = 'Réessayer l’envoi';
-            retry.hidden = true;
-            submitButton.insertAdjacentElement('afterend', status);
-            status.insertAdjacentElement('afterend', retry);
-
-            function setSubmitLabel(label) {
-                if (submitButton instanceof HTMLInputElement) {
-                    submitButton.value = label;
-                } else {
-                    submitButton.textContent = label;
-                }
+            var status = form.querySelector('[data-network-status]');
+            if (!status) {
+                status = document.createElement('p');
+                status.setAttribute('role', 'alert');
+                status.setAttribute('aria-live', 'assertive');
+                status.dataset.networkStatus = 'true';
+                form.insertBefore(status, form.firstChild);
+            }
+            var retryButton = form.querySelector('[data-network-retry-button]');
+            if (!retryButton) {
+                retryButton = document.createElement('button');
+                retryButton.type = 'button';
+                retryButton.dataset.networkRetryButton = 'true';
+                retryButton.textContent = 'Réessayer';
+                retryButton.hidden = true;
+                form.appendChild(retryButton);
+                retryButton.addEventListener('click', function () {
+                    form.dataset.submitting = 'false';
+                    form.removeAttribute('aria-busy');
+                    if (submitButton) submitButton.disabled = false;
+                    form.requestSubmit();
+                });
+            }
+            if (submitButton && !submitButton.dataset.originalText) {
+                submitButton.dataset.originalText = submitButton instanceof HTMLInputElement
+                    ? submitButton.value
+                    : submitButton.textContent;
             }
 
-            function showFailure(message) {
-                form.dataset.requestInProgress = 'false';
-                form.dataset.networkError = 'true';
+            function enableRetry() {
+                form.dataset.networkSending = 'false';
+                form.dataset.submitting = 'false';
                 form.removeAttribute('aria-busy');
-                submitButton.disabled = false;
-                setSubmitLabel(originalLabel);
-                status.textContent = message;
-                status.hidden = false;
-                retry.hidden = false;
+                if (submitButton) {
+                    submitButton.disabled = false;
+                    if (submitButton instanceof HTMLInputElement) {
+                        submitButton.value = submitButton.dataset.originalText || 'Envoyer';
+                    } else {
+                        submitButton.textContent = submitButton.dataset.originalText || 'Envoyer';
+                    }
+                }
+                status.textContent = 'La requête n’a pas pu aboutir faute de réseau. Votre saisie est conservée; vérifiez la connexion puis réessayez.';
+                retryButton.hidden = false;
             }
 
-            form.addEventListener('submit', function (event) {
-                event.preventDefault();
-                if (form.dataset.requestInProgress === 'true') return;
-                if (!navigator.onLine) {
-                    showFailure('Vous êtes hors ligne. Votre saisie est conservée; réessayez lorsque la connexion sera rétablie.');
+            if (!navigator.onLine) {
+                enableRetry();
+                return;
+            }
+            form.dataset.networkSending = 'true';
+            retryButton.hidden = true;
+            status.textContent = 'Envoi en cours…';
+            fetch(form.action, {
+                method: 'POST',
+                body: new FormData(form),
+                credentials: 'same-origin'
+            }).then(function (response) {
+                if (response.redirected) {
+                    window.location.assign(response.url);
                     return;
                 }
-
-                form.dataset.requestInProgress = 'true';
-                form.removeAttribute('data-network-error');
-                form.setAttribute('aria-busy', 'true');
-                status.textContent = 'Envoi en cours…';
-                status.hidden = false;
-                retry.hidden = true;
-                submitButton.disabled = true;
-                setSubmitLabel('Envoi en cours…');
-
-                fetch(form.action, {
-                    method: form.method.toUpperCase(),
-                    body: new FormData(form),
-                    credentials: 'same-origin',
-                    redirect: 'follow'
-                }).then(function (response) {
-                    if (response.redirected) {
-                        window.location.assign(response.url);
-                        return;
-                    }
-                    return response.text().then(function (markup) {
-                        if (response.ok || response.status < 500) {
-                            showFormResponse(markup);
-                            return;
-                        }
-                        showFailure('Le serveur n’a pas confirmé l’envoi. Vos données sont conservées; vous pouvez réessayer.');
-                    });
-                }).catch(function () {
-                    showFailure(
-                        navigator.onLine
-                            ? 'La requête n’a pas reçu de confirmation. Vos données sont conservées; réessayez.'
-                            : 'La connexion est interrompue. Votre saisie est conservée; réessayez lorsque vous serez en ligne.'
-                    );
+                return response.text().then(function (html) {
+                    document.open();
+                    document.write(html);
+                    document.close();
                 });
-            });
-
-            retry.addEventListener('click', function () {
-                form.requestSubmit();
-            });
-        });
-
-        window.addEventListener('offline', function () {
-            document.querySelectorAll('form[data-network-resilient]').forEach(function (form) {
-                var status = form.querySelector('.network-submit-status');
-                if (!status || form.dataset.networkError === 'true') return;
-                status.textContent = 'Vous êtes hors ligne. Un envoi sera impossible jusqu’au rétablissement de la connexion.';
-                status.hidden = false;
-            });
-        });
-        window.addEventListener('online', function () {
-            document.querySelectorAll('form[data-network-resilient]').forEach(function (form) {
-                var status = form.querySelector('.network-submit-status');
-                if (!status) return;
-                if (form.dataset.networkError === 'true') {
-                    status.textContent = 'Connexion rétablie. Vos données sont conservées; cliquez sur Réessayer.';
-                } else {
-                    status.hidden = true;
-                }
-            });
+            }).catch(enableRetry);
         });
 
         document.addEventListener('submit', function (event) {
-            if (event.defaultPrevented) return;
             var form = event.target;
             if (!(form instanceof HTMLFormElement)) return;
             if (form.dataset.submitting === 'true') {

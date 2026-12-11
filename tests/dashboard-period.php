@@ -49,4 +49,11 @@ $dailySales = $repository->salesByPeriod($dateFrom, $dateTo, 'day');
 expectDashboardValue($metrics['revenue'], array_sum($dailySales), 'Égalité du graphique et du chiffre d’affaires');
 expectDashboardValue(1, $repository->count('', '', null, $dateTo, $dateTo), 'Commande du dernier jour incluse');
 
+$lateCount = $repository->count('', '', null, null, null, null, true);
+$lateOrders = $repository->paginate('', '', 10, 0, null, null, null, null, 'date', 'desc', true);
+expectDashboardValue($lateCount, count($lateOrders), 'Compteur de retard égal à la liste filtrée');
+foreach ($lateOrders as $lateOrder) {
+    expectDashboardValue(true, in_array($lateOrder['status'], ['en_attente', 'confirme', 'prepare'], true), 'Statut non terminal d’une commande en retard');
+}
+
 echo "PASS: compteur, chiffre d’affaires et graphique concordent avec la liste filtrée par période." . PHP_EOL;

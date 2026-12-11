@@ -28,7 +28,6 @@ $freeCustomerId = $customers->create([
     'phone' => '',
     'address' => '',
 ]);
-$customers->softDelete($freeCustomerId);
 expectDeletionResult('deleted', $customers->permanentlyDelete($freeCustomerId), 'Suppression cliente sans dépendance');
 expectDeletionResult('not_found', $customers->permanentlyDelete($freeCustomerId), 'Cliente inexistante');
 
@@ -41,7 +40,6 @@ $customerWithOrderId = $customers->create([
 ]);
 $order = $pdo->prepare('INSERT INTO orders (customer_id) VALUES (:customer_id)');
 $order->execute(['customer_id' => $customerWithOrderId]);
-$customers->softDelete($customerWithOrderId);
 expectDeletionResult('in_use', $customers->permanentlyDelete($customerWithOrderId), 'Cliente avec commande');
 
 $customerWithAccountId = $customers->create([
@@ -60,11 +58,9 @@ $user->execute([
     'password_hash' => password_hash('temporary-test-password', PASSWORD_DEFAULT),
     'customer_id' => $customerWithAccountId,
 ]);
-$customers->softDelete($customerWithAccountId);
 expectDeletionResult('in_use', $customers->permanentlyDelete($customerWithAccountId), 'Cliente avec compte');
 
 $freeCategoryId = $catalog->saveCategory(null, 'Catégorie libre', '');
-$catalog->deactivateCategory($freeCategoryId);
 expectDeletionResult('deleted', $catalog->permanentlyDeleteCategory($freeCategoryId), 'Catégorie sans sac');
 
 $usedCategoryId = $catalog->saveCategory(null, 'Catégorie utilisée', '');
@@ -76,10 +72,8 @@ $productId = $catalog->saveProduct(null, [
     'price_ariary' => 1000,
     'stock' => 2,
 ]);
-$catalog->deactivateCategory($usedCategoryId);
 expectDeletionResult('in_use', $catalog->permanentlyDeleteCategory($usedCategoryId), 'Catégorie avec sac');
 
-$catalog->restoreCategory($usedCategoryId);
 $freeProductId = $catalog->saveProduct(null, [
     'category_id' => $usedCategoryId,
     'name' => 'Sac libre',
@@ -88,7 +82,6 @@ $freeProductId = $catalog->saveProduct(null, [
     'price_ariary' => 2000,
     'stock' => 1,
 ]);
-$catalog->deactivateProduct($freeProductId);
 expectDeletionResult('deleted', $catalog->permanentlyDeleteProduct($freeProductId), 'Sac sans commande');
 
 $orderForLine = $pdo->prepare('INSERT INTO orders (customer_id) VALUES (:customer_id)');
@@ -101,7 +94,6 @@ $orderLine->execute([
     'order_id' => (int) $pdo->lastInsertId(),
     'product_id' => $productId,
 ]);
-$catalog->deactivateProduct($productId);
 expectDeletionResult('in_use', $catalog->permanentlyDeleteProduct($productId), 'Sac présent dans une commande');
 
 echo "PASS: suppressions définitives autorisées uniquement sans dépendances." . PHP_EOL;

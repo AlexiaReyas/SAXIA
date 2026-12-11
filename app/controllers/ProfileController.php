@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/models/Database.php';
 require_once dirname(__DIR__) . '/models/AuditLogger.php';
+require_once dirname(__DIR__) . '/models/UserPreferenceRepository.php';
 
 final class ProfileController
 {
@@ -138,6 +139,27 @@ final class ProfileController
         require_role(['cliente', 'vendeuse', 'admin']);
         if (!verify_csrf()) {
             Flight::halt(419, 'Session expirée');
+        }
+
+        public static function updatePreferences(): void
+        {
+            require_role(['cliente', 'vendeuse', 'admin']);
+            if (!verify_csrf()) {
+                Flight::halt(419, 'Session expirée');
+            }
+            $language = (string) ($_POST['language'] ?? '');
+            $notifications = (string) ($_POST['notifications_enabled'] ?? '');
+            if (!in_array($language, ['fr', 'en'], true) || !in_array($notifications, ['0', '1'], true)) {
+                Flight::halt(400, 'Préférences invalides.');
+            }
+            $userId = (int) $_SESSION['user_id'];
+            (new UserPreferenceRepository())->save($userId, $language, $notifications === '1');
+            AuditLogger::record('profile.preferences_updated', 'user', $userId, [
+                'language' => $language,
+                'notifications_enabled' => $notifications === '1',
+            ]);
+            $_SESSION['flash'] = 'Préférences enregistrées.';
+            Flight::redirect('/profile');
         }
         $current = (string) ($_POST['current_password'] ?? '');
         $new = (string) ($_POST['new_password'] ?? '');

@@ -6,7 +6,25 @@
     <?php $breadcrumbs = [['label' => 'Accueil', 'href' => '/'], ['label' => 'Mon profil']]; require APP_VIEW_PATH . '/partials/breadcrumb.php'; ?>
     <p class="eyebrow">Espace personnel</p>
     <h1>Mon profil</h1>
+    <?php $preferences = (new UserPreferenceRepository())->forUser((int) $_SESSION['user_id']); ?>
     <div class="profile-layout">
+        <section class="panel profile-panel" aria-labelledby="profile-preferences-title">
+            <h2 id="profile-preferences-title">Préférences</h2>
+            <form method="post" action="/profile/preferences">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
+                <label for="preference-language">Langue</label>
+                <select id="preference-language" name="language">
+                    <option value="fr" <?= $preferences['language'] === 'fr' ? 'selected' : '' ?>>Français</option>
+                    <option value="en" <?= $preferences['language'] === 'en' ? 'selected' : '' ?>>English</option>
+                </select>
+                <label for="preference-notifications">Notifications du tableau de bord</label>
+                <select id="preference-notifications" name="notifications_enabled">
+                    <option value="1" <?= (int) $preferences['notifications_enabled'] === 1 ? 'selected' : '' ?>>Activées</option>
+                    <option value="0" <?= (int) $preferences['notifications_enabled'] === 0 ? 'selected' : '' ?>>Désactivées</option>
+                </select>
+                <button type="submit">Enregistrer les préférences</button>
+            </form>
+        </section>
         <section class="panel profile-panel" aria-labelledby="profile-details-title">
             <h2 id="profile-details-title">Informations personnelles</h2>
             <p class="form-hint">Confirme ton mot de passe actuel pour enregistrer tes modifications.</p>

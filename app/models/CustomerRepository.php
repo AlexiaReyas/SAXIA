@@ -152,7 +152,9 @@ final class CustomerRepository
         $statement = $this->pdo->prepare(
             "UPDATE customers
              SET deleted_at = CURRENT_TIMESTAMP, is_active = 0, updated_at = CURRENT_TIMESTAMP
-             WHERE id = :id AND deleted_at IS NULL"
+             WHERE id = :id AND deleted_at IS NULL
+               AND NOT EXISTS (SELECT 1 FROM orders WHERE customer_id = customers.id)
+               AND NOT EXISTS (SELECT 1 FROM users WHERE customer_id = customers.id)"
         );
         $statement->execute(['id' => $id]);
         return $statement->rowCount() > 0;

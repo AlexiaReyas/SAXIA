@@ -124,19 +124,13 @@ final class CatalogController
         if (!verify_csrf()) {
             Flight::halt(419, 'Session expirée');
         }
-        $result = (new CatalogRepository())->permanentlyDeleteCategory((int) $id);
-        if ($result === 'not_found') {
+        if (!(new CatalogRepository())->deactivateCategory((int) $id)) {
             Flight::notFound();
             return;
         }
-        if ($result === 'in_use') {
-            $_SESSION['flash'] = 'Suppression refusée : la catégorie contient encore des sacs.';
-            Flight::redirect('/categories');
-            return;
-        }
-        AuditLogger::record('category.permanently_deleted', 'category', (int) $id);
-        $_SESSION['flash'] = 'Catégorie supprimée définitivement.';
-        Flight::redirect('/categories');
+        AuditLogger::record('category.deleted', 'category', (int) $id);
+        $_SESSION['flash'] = 'Catégorie et sacs associés déplacés dans la corbeille.';
+        Flight::redirect('/admin/trash');
     }
 
     public static function products(): void
@@ -352,21 +346,12 @@ final class CatalogController
             Flight::notFound();
             return;
         }
-        $result = $repository->permanentlyDeleteProduct((int) $id);
-        if ($result === 'in_use') {
-            $_SESSION['flash'] = 'Suppression refusée : ce sac figure dans une ou plusieurs commandes.';
-            Flight::redirect('/products');
-            return;
-        }
-        if ($result === 'not_found') {
+        if (!$repository->deactivateProduct((int) $id)) {
             Flight::notFound();
             return;
         }
-        if (!empty($product['image_path'])) {
-            self::removeProductImage((string) $product['image_path']);
-        }
-        AuditLogger::record('product.permanently_deleted', 'product', (int) $id);
-        $_SESSION['flash'] = 'Sac supprimé définitivement.';
-        Flight::redirect('/products');
+        AuditLogger::record('product.deleted', 'product', (int) $id);
+        $_SESSION['flash'] = 'Sac déplacé dans la corbeille.';
+        Flight::redirect('/admin/trash');
     }
 }

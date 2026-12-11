@@ -5,10 +5,10 @@ INSERT INTO customers (first_name, last_name, email, phone, address) VALUES
     ('Noro', 'Rabe', 'noro@demo.test', '+261 33 23 456 78', 'Antsirabe'),
     ('Mialy', 'Razan', 'mialy@demo.test', '+261 32 34 567 89', 'Toamasina');
 
-INSERT INTO users (email, password_hash, role, customer_id) VALUES
-    ('admin@saxia.test', '$2y$10$GQu.pZPiojAYzYX89/goeONVapBwJ2jTVOYiBeOdDpQovf3ES6r1G', 'admin', NULL),
-    ('vendeuse@saxia.test', '$2y$10$GQu.pZPiojAYzYX89/goeONVapBwJ2jTVOYiBeOdDpQovf3ES6r1G', 'vendeuse', NULL),
-    ('cliente@saxia.test', '$2y$10$GQu.pZPiojAYzYX89/goeONVapBwJ2jTVOYiBeOdDpQovf3ES6r1G', 'cliente', 1);
+INSERT INTO users (email, password_hash, role, customer_id, email_verified_at) VALUES
+    ('admin@saxia.test', '$2y$10$GQu.pZPiojAYzYX89/goeONVapBwJ2jTVOYiBeOdDpQovf3ES6r1G', 'admin', NULL, CURRENT_TIMESTAMP),
+    ('vendeuse@saxia.test', '$2y$10$GQu.pZPiojAYzYX89/goeONVapBwJ2jTVOYiBeOdDpQovf3ES6r1G', 'vendeuse', NULL, CURRENT_TIMESTAMP),
+    ('cliente@saxia.test', '$2y$10$GQu.pZPiojAYzYX89/goeONVapBwJ2jTVOYiBeOdDpQovf3ES6r1G', 'cliente', 1, CURRENT_TIMESTAMP);
 
 INSERT INTO categories (name, description) VALUES
     ('Sac à main', 'Sacs élégants pour un usage quotidien'),
@@ -25,6 +25,9 @@ INSERT INTO orders (customer_id, created_by, status, payment_status, total_ariar
     (1, 2, 'confirme', 'paye', 137000),
     (2, 2, 'en_attente', 'non_paye', 80000),
     (1, 2, 'livre', 'paye', 95000);
+
+INSERT INTO order_status_history (order_id, status, changed_by, changed_at)
+SELECT id, status, created_by, updated_at FROM orders;
 
 INSERT INTO order_lines (order_id, product_id, quantity, unit_price_ariary) VALUES
     (1, 1, 1, 65000),

@@ -10,6 +10,7 @@
         $dateFrom,
         $dateTo,
         $categoryId,
+        $lateOnly,
         $sort,
         $direction
     ): string {
@@ -20,6 +21,7 @@
             'date_from' => $dateFrom,
             'date_to' => $dateTo,
             'category' => $categoryId ?? '',
+            'late' => $lateOnly ? '1' : '',
             'sort' => $column,
             'direction' => $nextDirection,
         ]);
@@ -38,6 +40,9 @@
                     <?php foreach ($statuses as $item): ?><option value="<?= htmlspecialchars($item) ?>" <?= $status === $item ? 'selected' : '' ?>><?= htmlspecialchars(ucfirst(str_replace('_', ' ', $item))) ?></option><?php endforeach; ?>
                 </select>
             </label>
+            <?php if (!$isCustomer): ?>
+                <label><input type="checkbox" name="late" value="1" <?= $lateOnly ? 'checked' : '' ?>> En retard (au moins 7 jours)</label>
+            <?php endif; ?>
             <?php if (!empty($filterErrors['status'])): ?><p class="form-error" id="order-filter-status-error" role="alert"><?= htmlspecialchars($filterErrors['status']) ?></p><?php endif; ?>
             <label>Du <input id="order-filter-date-from" type="date" name="date_from" value="<?= htmlspecialchars($dateFrom) ?>" <?= aria_error_attributes($filterErrors['date_from'] ?? null, 'order-filter-date-from-error') ?>></label>
             <?php if (!empty($filterErrors['date_from'])): ?><p class="form-error" id="order-filter-date-from-error" role="alert"><?= htmlspecialchars($filterErrors['date_from']) ?></p><?php endif; ?>
@@ -61,8 +66,8 @@
     <?php endif; ?>
     <?php if (!$orders): ?>
         <div class="empty">
-            <p><?= $search !== '' || $status !== '' || $dateFrom !== '' || $dateTo !== '' || $categoryId !== null ? 'Aucune commande ne correspond aux filtres choisis.' : 'Aucune commande n’est enregistrée pour le moment.' ?></p>
-            <?php if ($search !== '' || $status !== '' || $dateFrom !== '' || $dateTo !== '' || $categoryId !== null): ?><a class="button button-secondary" href="/orders">Effacer les filtres</a><?php endif; ?>
+            <p><?= $search !== '' || $status !== '' || $dateFrom !== '' || $dateTo !== '' || $categoryId !== null || $lateOnly ? 'Aucune commande ne correspond aux filtres choisis.' : 'Aucune commande n’est enregistrée pour le moment.' ?></p>
+            <?php if ($search !== '' || $status !== '' || $dateFrom !== '' || $dateTo !== '' || $categoryId !== null || $lateOnly): ?><a class="button button-secondary" href="/orders">Effacer les filtres</a><?php endif; ?>
             <a class="button" href="<?= $isCustomer ? '/orders/new' : '/orders/create' ?>"><?= $isCustomer ? 'Passer une commande' : 'Créer une commande' ?></a>
         </div>
     <?php else: ?>
@@ -101,6 +106,7 @@
                 'date_from' => $dateFrom,
                 'date_to' => $dateTo,
                 'category' => $categoryId ?? '',
+                'late' => $lateOnly ? '1' : '',
                 'sort' => $sort,
                 'direction' => $direction,
                 'page' => $number,

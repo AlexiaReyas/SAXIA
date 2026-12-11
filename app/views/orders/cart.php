@@ -59,8 +59,9 @@
             <p class="eyebrow">Résumé</p>
             <h2>Total : <?= number_format($total, 0, ',', ' ') ?> Ar</h2>
             <p>La validation crée la commande et réserve le stock. Le paiement présenté ensuite est une simulation et ne transfère aucun argent.</p>
-            <form method="post" action="/cart/checkout">
+            <form method="post" action="/cart/checkout" data-network-retry>
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
+                <input type="hidden" name="submission_token" value="<?= bin2hex(random_bytes(32)) ?>">
                 <button type="submit">Valider la commande</button>
             </form>
         </section>

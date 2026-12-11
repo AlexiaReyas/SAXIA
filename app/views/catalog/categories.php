@@ -28,9 +28,9 @@
                     <td>
                         <a href="/categories/<?= (int) $category['id'] ?>/edit">Modifier</a>
                         <?php if (($_SESSION['role'] ?? '') === 'admin'): ?>
-                            <form method="post" action="/categories/<?= (int) $category['id'] ?>/delete" onsubmit="return confirm('Supprimer définitivement cette catégorie ? La suppression sera refusée si elle contient des sacs.');">
+                            <form method="post" action="/categories/<?= (int) $category['id'] ?>/delete" onsubmit="return confirm('Déplacer cette catégorie et ses sacs dans la corbeille ?');">
                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
-                                <button type="submit">Supprimer définitivement</button>
+                                <button type="submit">Mettre à la corbeille</button>
                             </form>
                         <?php endif; ?>
                     </td>

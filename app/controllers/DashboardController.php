@@ -46,6 +46,11 @@ final class DashboardController
             'products' => (int) $pdo->query('SELECT COUNT(*) FROM products WHERE deleted_at IS NULL AND is_active = 1')->fetchColumn(),
             'low_stock' => (int) $pdo->query('SELECT COUNT(*) FROM products WHERE deleted_at IS NULL AND is_active = 1 AND stock <= 5')->fetchColumn(),
             'pending_orders' => (int) $pdo->query("SELECT COUNT(*) FROM orders WHERE deleted_at IS NULL AND status = 'en_attente'")->fetchColumn(),
+            'late_orders' => (int) $pdo->query(
+                "SELECT COUNT(*) FROM orders
+                 WHERE deleted_at IS NULL AND status IN ('en_attente', 'confirme', 'prepare')
+                   AND created_at <= datetime('now', '-7 days')"
+            )->fetchColumn(),
             'today_orders' => (new OrderRepository())->count('', '', null, $today->format('Y-m-d'), $today->format('Y-m-d')),
         ];
         $orders = new OrderRepository();

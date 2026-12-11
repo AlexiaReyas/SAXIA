@@ -146,18 +146,18 @@ final class CustomerController
         if (!verify_csrf()) {
             Flight::halt(419, 'Session expirée');
         }
-        $result = (new CustomerRepository())->permanentlyDelete((int) $id);
-        if ($result === 'not_found') {
+        $repository = new CustomerRepository();
+        if (!$repository->softDelete((int) $id)) {
+            if ($repository->find((int) $id) !== null) {
+                $_SESSION['flash_error'] = 'Cette cliente possède des commandes ou un compte associé et ne peut pas être mise dans la corbeille.';
+                Flight::redirect('/customers/' . (int) $id);
+                return;
+            }
             Flight::notFound();
             return;
         }
-        if ($result === 'in_use') {
-            $_SESSION['flash'] = 'Suppression refusée : cette cliente possède des commandes ou un compte associé.';
-            Flight::redirect('/customers/' . (int) $id);
-            return;
-        }
-        AuditLogger::record('customer.permanently_deleted', 'customer', (int) $id);
-        $_SESSION['flash'] = 'Cliente supprimée définitivement.';
-        Flight::redirect('/customers');
+        AuditLogger::record('customer.deleted', 'customer', (int) $id);
+        $_SESSION['flash'] = 'Cliente déplacée dans la corbeille.';
+        Flight::redirect('/admin/trash');
     }
 }

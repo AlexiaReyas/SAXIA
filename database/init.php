@@ -89,6 +89,11 @@ try {
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $pdo->exec(file_get_contents($schemaFile));
     migrateCustomerEmailUniqueness($pdo);
+    $userColumns = $pdo->query('PRAGMA table_info(users)')->fetchAll(PDO::FETCH_COLUMN, 1);
+    if (!in_array('email_verified_at', $userColumns, true)) {
+        $pdo->exec('ALTER TABLE users ADD COLUMN email_verified_at TEXT');
+        $pdo->exec('UPDATE users SET email_verified_at = created_at WHERE email_verified_at IS NULL');
+    }
     $pdo->exec(
         'CREATE UNIQUE INDEX IF NOT EXISTS idx_customers_email_active
          ON customers(email)

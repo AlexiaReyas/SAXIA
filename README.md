@@ -52,7 +52,7 @@ Saxia vend ses sacs d'abord via une page Facebook. Les commandes arrivent par me
 | Gérer les sacs, les types et les stocks | non | non | oui | oui |
 | Voir le tableau de bord | non | non | oui | oui |
 | Gérer les comptes et les droits | non | non | non | oui |
-| Supprimer définitivement clientes, sacs ou catégories | non | non | non | oui |
+| Gérer la corbeille (restaurer ou supprimer définitivement clientes, sacs ou catégories) | non | non | non | oui |
 
 > Règle importante : une cliente ne voit **que ses propres données**. Les droits sont vérifiés côté serveur sur chaque route, pas seulement en cachant les boutons. Test prévu : changer l'identifiant dans l'adresse pour tenter d'ouvrir la commande d'une autre cliente.
 
@@ -74,10 +74,24 @@ Saxia vend ses sacs d'abord via une page Facebook. Les commandes arrivent par me
 - [x] Photos produit enregistrées sous un nom aléatoire après validation serveur
 - [x] Panier en session serveur et parcours de paiement explicitement simulé
 
-**Niveau 3, avancé** *(optionnel)*
+**Niveau 3, avancé**
 - [x] Mot de passe oublié et réinitialisation par e-mail (SMTP configurable)
+- [x] Vérification d’adresse e-mail par jeton expirant et à usage unique (SMTP configurable)
 - [x] Journal d’audit des actions
-- [ ] Corbeille et historique des modifications (non retenus dans le périmètre actuel)
+- [x] Corbeille, restauration individuelle et suppression définitive réservée à l’admin
+- [x] Alertes de stock bas (seuil 5) et de commandes ouvertes datant d’au moins 7 jours
+- [x] Préférences persistées par compte : langue français/anglais et notifications du tableau de bord
+- [x] Historique des changements de statut de commande
+- [x] Message hors ligne et réessai idempotent pour la création d’une commande
+
+### Vérifications restantes avant validation finale
+
+- [ ] Installer PHP et exécuter les scripts `tests/*.php`, dont les tests ajoutés pour la corbeille, les préférences et les réessais de commande.
+- [ ] Configurer un serveur SMTP de test et vérifier l’inscription, la vérification d’adresse et la réinitialisation de mot de passe.
+- [ ] Tester dans un navigateur la perte de connexion pendant une soumission, la conservation de la saisie et la reprise.
+- [ ] Vérifier les préférences après reconnexion dans un autre navigateur et relire les écrans en français/anglais.
+- [ ] Refaire les contrôles d’accès, notamment corbeille, journal d’audit, préférences et isolation des commandes clientes.
+- [ ] Faire la revue responsive sur téléphone et ordinateur avec les deux membres du binôme.
 
 ## Installation
 
@@ -108,9 +122,9 @@ Ouvrir ensuite <http://localhost:8000> dans le navigateur.
 
 ### Configuration SMTP pour les réinitialisations
 
-Le formulaire de mot de passe oublié est disponible à `/forgot-password`. Pour envoyer les liens, définir les variables d’environnement avant de lancer PHP : `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_ENCRYPTION` (`tls` ou `ssl`), `MAIL_FROM_EMAIL`, et éventuellement `MAIL_FROM_NAME` et `SAXIA_BASE_URL`. Les identifiants SMTP ne doivent jamais être ajoutés au dépôt. Sans ces variables, l’application indique explicitement que l’envoi n’est pas configuré.
+Le formulaire de mot de passe oublié est disponible à `/forgot-password`; la vérification d’adresse est demandée à l’inscription. Pour envoyer les liens, définir les variables d’environnement avant de lancer PHP : `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_ENCRYPTION` (`tls` ou `ssl`), `MAIL_FROM_EMAIL`, et éventuellement `MAIL_FROM_NAME` et `SAXIA_BASE_URL`. Les identifiants SMTP ne doivent jamais être ajoutés au dépôt. Sans ces variables, l’application indique explicitement que l’envoi n’est pas configuré et les comptes non vérifiés ne peuvent pas se connecter.
 
-Le journal d’audit est consultable uniquement par un Admin à `/admin/audit`. Il enregistre les actions et identifiants d’entités, mais ni les mots de passe, ni les jetons de réinitialisation.
+Le journal d’audit est consultable uniquement par un Admin à `/admin/audit`. Il enregistre les actions et identifiants d’entités, mais ni les mots de passe, ni les jetons de réinitialisation ou de vérification. La corbeille est disponible à `/admin/trash`. La suppression définitive est bloquée tant que l’élément a des dépendances. Une catégorie supprimée déplace également ses sacs dans la corbeille; restaurer la catégorie ne restaure pas automatiquement ces sacs. Une commande est considérée en retard si elle n’est ni livrée ni annulée et si sa date de création remonte à au moins 7 jours.
 
 Les sessions sont limitées à 30 minutes d’inactivité et 8 heures au total; le cookie est HTTP-only, SameSite=Lax et Secure sur HTTPS. Ce sont des choix de projet à réévaluer selon le contexte d’hébergement, suivant les recommandations OWASP sur les délais d’expiration.
 

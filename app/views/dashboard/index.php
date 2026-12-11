@@ -3,7 +3,12 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tableau de bord - Saxia</title><link rel="stylesheet" href="/css/saxia.css"></head>
 <body>
 <?php require APP_VIEW_PATH . '/partials/header.php'; ?>
-    <h1>Tableau de bord</h1>
+    <?php
+    $dashboardPreferences = (new UserPreferenceRepository())->forUser((int) $_SESSION['user_id']);
+    $dashboardEnglish = $dashboardPreferences['language'] === 'en';
+    $notificationsEnabled = (int) $dashboardPreferences['notifications_enabled'] === 1;
+    ?>
+    <h1><?= $dashboardEnglish ? 'Dashboard' : 'Tableau de bord' ?></h1>
     <form method="get" action="/dashboard">
         <label>Période
             <select name="period">
@@ -27,6 +32,24 @@
         <article class="stat-card"><h2>Commandes sur la période</h2><p><?= $stats['period_orders'] ?></p></article>
         <article class="stat-card"><h2>Chiffre d’affaires sur la période</h2><p><?= number_format($stats['revenue'], 0, ',', ' ') ?> Ar</p></article>
     </section>
+    <?php if ($notificationsEnabled): ?>
+    <section aria-labelledby="dashboard-alerts-title">
+        <h2 id="dashboard-alerts-title"><?= $dashboardEnglish ? 'Alerts' : 'Alertes' ?></h2>
+        <ul>
+            <?php if ($stats['low_stock'] > 0): ?>
+                <li><span aria-hidden="true">⚠</span> <strong><?= $dashboardEnglish ? 'Low stock:' : 'Stock bas :' ?></strong> <?= (int) $stats['low_stock'] ?> <?= $dashboardEnglish ? 'bag(s) have 5 or fewer items.' : 'sac(s) ont un stock de 5 ou moins.' ?>
+                    <a href="/products?stock=low"><?= $dashboardEnglish ? 'View affected bags' : 'Voir les sacs concernés' ?></a></li>
+            <?php endif; ?>
+            <?php if ($stats['late_orders'] > 0): ?>
+                <li><span aria-hidden="true">⏰</span> <strong><?= $dashboardEnglish ? 'Overdue orders:' : 'Commandes en retard :' ?></strong> <?= (int) $stats['late_orders'] ?> <?= $dashboardEnglish ? 'open order(s) are at least 7 days old.' : 'commande(s) non livrée(s) ou non annulée(s) datent d’au moins 7 jours.' ?>
+                    <a href="/orders?late=1"><?= $dashboardEnglish ? 'View affected orders' : 'Voir les commandes concernées' ?></a></li>
+            <?php endif; ?>
+            <?php if ($stats['low_stock'] === 0 && $stats['late_orders'] === 0): ?>
+                <li><span aria-hidden="true">✓</span> <?= $dashboardEnglish ? 'No alerts to handle.' : 'Aucune alerte à traiter.' ?></li>
+            <?php endif; ?>
+        </ul>
+    </section>
+    <?php endif; ?>
     <h2>Ventes payées · <?= htmlspecialchars($periodLabel) ?></h2>
     <?php
     $maximum = max(1, ...array_column($sales, 'value'));

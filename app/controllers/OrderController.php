@@ -22,6 +22,7 @@ final class OrderController
             forbidden('Aucun profil cliente n’est associé à ce compte.');
         }
         $search = $role === 'cliente' ? '' : trim((string) ($_GET['q'] ?? ''));
+        $lateOnly = $role !== 'cliente' && (string) ($_GET['late'] ?? '') === '1';
         $status = (string) ($_GET['status'] ?? '');
         $filterErrors = [];
         if ($status !== '' && !in_array($status, self::STATUSES, true)) {
@@ -76,7 +77,8 @@ final class OrderController
             $customerId === null ? null : (int) $customerId,
             $dateFrom,
             $dateTo,
-            $categoryId
+            $categoryId,
+            $lateOnly
         );
         $pages = max(1, (int) ceil($total / $perPage));
         $page = min($page, $pages);
@@ -91,10 +93,12 @@ final class OrderController
                 $dateTo,
                 $categoryId,
                 $sort,
-                $direction
+                $direction,
+                $lateOnly
             ),
             'search' => $search,
             'status' => $status,
+            'lateOnly' => $lateOnly,
             'dateFrom' => $dateFromInput,
             'dateTo' => $dateToInput,
             'categoryId' => $categoryId,
@@ -121,6 +125,7 @@ final class OrderController
             'customers' => $repository->customers(),
             'products' => $repository->products(),
             'selectedCustomerId' => $selectedCustomerId,
+            'submissionToken' => bin2hex(random_bytes(32)),
             'errors' => [],
             'old' => ['customer_id' => $selectedCustomerId, 'product_id' => [], 'quantity' => []],
         ]);
@@ -364,6 +369,18 @@ final class OrderController
         if (!verify_csrf()) {
             Flight::halt(419, 'Session expirée');
         }
+        $submissionToken = self::validSubmissionToken($_POST['submission_token'] ?? null);
+        if ($submissionToken === null) {
+            Flight::halt(400, 'Jeton de soumission invalide. Rechargez le panier.');
+        }
+        $completedOrders = $_SESSION['completed_order_tokens'] ?? [];
+        if (is_array($completedOrders) && isset($completedOrders[$submissionToken])) {
+            Flight::redirect('/orders/' . (int) $completedOrders[$submissionToken]);
+            return;
+        }
+        if (!is_array($completedOrders)) {
+            $completedOrders = [];
+        }
         $cart = $_SESSION['cart'] ?? [];
         if (!is_array($cart) || $cart === []) {
             $_SESSION['flash_error'] = 'Ajoutez au moins un article avant de valider la commande.';
@@ -385,13 +402,19 @@ final class OrderController
             $orderId = (new OrderRepository())->create(
                 (int) $_SESSION['customer_id'],
                 (int) $_SESSION['user_id'],
-                $items
+                $items,
+                $submissionToken
             );
         } catch (DomainException $exception) {
             $_SESSION['flash_error'] = $exception->getMessage();
             Flight::redirect('/cart');
             return;
         }
+        $completedOrders[$submissionToken] = $orderId;
+        if (count($completedOrders) > 20) {
+            array_shift($completedOrders);
+        }
+        $_SESSION['completed_order_tokens'] = $completedOrders;
         unset($_SESSION['cart']);
         $_SESSION['flash'] = 'Commande créée. Le stock est réservé; choisissez ensuite le paiement simulé.';
         Flight::redirect('/orders/' . $orderId);
@@ -401,6 +424,10 @@ final class OrderController
     {
         if (!verify_csrf()) {
             Flight::halt(419, 'Session expirée');
+        }
+        $submissionToken = self::validSubmissionToken($_POST['submission_token'] ?? null);
+        if ($submissionToken === null) {
+            Flight::halt(400, 'Jeton de soumission invalide. Rechargez le formulaire.');
         }
         $customerId = filter_var($_POST['customer_id'] ?? null, FILTER_VALIDATE_INT);
         if (!$customerId) {
@@ -419,13 +446,14 @@ final class OrderController
                         $_POST['quantity']
                     ) : [],
                 ],
+                'submissionToken' => $submissionToken,
             ]);
             return;
         }
-        self::createOrder((int) $customerId);
+        self::createOrder((int) $customerId, $submissionToken);
     }
 
-    private static function createOrder(int $customerId): void
+    private static function createOrder(int $customerId, string $submissionToken): void
     {
         $productIds = $_POST['product_id'] ?? [];
         $quantities = $_POST['quantity'] ?? [];
@@ -473,6 +501,7 @@ final class OrderController
                     'products' => (new OrderRepository())->products(),
                     'errors' => $errors,
                     'old' => $old,
+                    'submissionToken' => $submissionToken,
                 ]);
             } else {
                 Flight::render('orders/form', [
@@ -480,12 +509,18 @@ final class OrderController
                     'products' => (new OrderRepository())->products(),
                     'errors' => $errors,
                     'old' => $old,
+                    'submissionToken' => $submissionToken,
                 ]);
             }
             return;
         }
         try {
-            $orderId = (new OrderRepository())->create((int) $customerId, (int) $_SESSION['user_id'], $items);
+            $orderId = (new OrderRepository())->create(
+                (int) $customerId,
+                (int) $_SESSION['user_id'],
+                $items,
+                $submissionToken
+            );
         } catch (DomainException $exception) {
             $errors = ['general' => $exception->getMessage()];
             if (($_SESSION['role'] ?? '') === 'cliente') {
@@ -493,6 +528,7 @@ final class OrderController
                     'products' => (new OrderRepository())->products(),
                     'errors' => $errors,
                     'old' => $old,
+                    'submissionToken' => $submissionToken,
                 ]);
             } else {
                 Flight::render('orders/form', [
@@ -500,12 +536,20 @@ final class OrderController
                     'products' => (new OrderRepository())->products(),
                     'errors' => $errors,
                     'old' => $old,
+                    'submissionToken' => $submissionToken,
                 ]);
             }
             return;
         }
         $_SESSION['flash'] = 'Commande créée, stock mis à jour.';
         Flight::redirect('/orders/' . $orderId);
+    }
+
+    private static function validSubmissionToken(mixed $value): ?string
+    {
+        return is_string($value) && preg_match('/\A[a-f0-9]{64}\z/', $value) === 1
+            ? $value
+            : null;
     }
 
     public static function show(string $id): void
@@ -527,6 +571,7 @@ final class OrderController
         Flight::render('orders/show', [
             'order' => $order,
             'lines' => $repository->lines((int) $id),
+            'statusHistory' => $repository->statusHistory((int) $id),
             'statuses' => self::STATUSES,
             'paymentStatuses' => self::PAYMENT_STATUSES,
             'canManage' => in_array($role, ['vendeuse', 'admin'], true),
@@ -579,7 +624,12 @@ final class OrderController
             Flight::halt(400, 'Statut invalide.');
         }
         try {
-            $updated = (new OrderRepository())->updateStatus((int) $id, $status, $paymentStatus);
+            $updated = (new OrderRepository())->updateStatus(
+                (int) $id,
+                $status,
+                $paymentStatus,
+                (int) $_SESSION['user_id']
+            );
         } catch (DomainException $exception) {
             $_SESSION['flash_error'] = $exception->getMessage();
             Flight::redirect('/orders/' . (int) $id);

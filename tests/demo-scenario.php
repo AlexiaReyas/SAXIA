@@ -102,7 +102,7 @@ scenarioStep('Recréation du schéma et du seed fictif', static function () use 
     $expectedNames = ['Saxia Étoile', 'Saxia Nuit', 'Saxia Rose', 'Saxia Voyage'];
     sort($productNames, SORT_STRING);
     sort($expectedNames, SORT_STRING);
-    scenarioAssert($tableCount === 8, 'Le schéma ne contient pas les huit tables attendues.');
+    scenarioAssert($tableCount === 12, 'Le schéma ne contient pas les douze tables attendues.');
     scenarioAssert(
         $productNames === $expectedNames,
         'Le seed ne contient pas exactement les sacs fictifs attendus.'
@@ -117,6 +117,9 @@ scenarioStep('Inscription et hachage du mot de passe', static function () use (
     $csrfToken,
     $pdo
 ): void {
+    foreach (['SMTP_HOST', 'SMTP_PORT', 'SMTP_USERNAME', 'SMTP_PASSWORD', 'MAIL_FROM_EMAIL'] as $name) {
+        putenv($name);
+    }
     $_POST = [
         'csrf_token' => $csrfToken,
         'email' => $testEmail,
@@ -128,14 +131,43 @@ scenarioStep('Inscription et hachage du mot de passe', static function () use (
     Flight::$redirectUrl = null;
     AuthController::register();
 
-    $query = $pdo->prepare('SELECT id, password_hash, customer_id FROM users WHERE email = :email');
+    $query = $pdo->prepare('SELECT id, password_hash, customer_id, email_verified_at FROM users WHERE email = :email');
     $query->execute(['email' => $testEmail]);
     $user = $query->fetch();
     scenarioAssert(is_array($user), 'Le compte inscrit est introuvable.');
     scenarioAssert(password_verify($testPassword, $user['password_hash']), 'Le mot de passe n’est pas haché correctement.');
+    scenarioAssert($user['email_verified_at'] === null, 'Le compte devrait attendre la vérification de son adresse.');
     scenarioAssert(Flight::$redirectUrl === '/login', 'L’inscription ne redirige pas vers la connexion.');
     $registeredUserId = (int) $user['id'];
     $registeredCustomerId = (int) $user['customer_id'];
+});
+
+scenarioStep('Vérification de l’adresse avec un jeton à usage unique', static function () use (
+    &$registeredUserId,
+    $csrfToken,
+    $pdo
+): void {
+    $token = bin2hex(random_bytes(32));
+    $pdo->prepare('DELETE FROM email_verification_tokens WHERE user_id = :user_id')
+        ->execute(['user_id' => $registeredUserId]);
+    $insert = $pdo->prepare(
+        "INSERT INTO email_verification_tokens (user_id, token_hash, expires_at)
+         VALUES (:user_id, :token_hash, datetime('now', '+1 hour'))"
+    );
+    $insert->execute([
+        'user_id' => $registeredUserId,
+        'token_hash' => hash('sha256', $token),
+    ]);
+    $_POST = ['csrf_token' => $csrfToken, 'token' => $token];
+    AuthController::verifyEmail();
+    $verifiedAt = $pdo->query(
+        'SELECT email_verified_at FROM users WHERE id = ' . (int) $registeredUserId
+    )->fetchColumn();
+    $usedAt = $pdo->query(
+        'SELECT used_at FROM email_verification_tokens WHERE user_id = ' . (int) $registeredUserId
+    )->fetchColumn();
+    scenarioAssert(is_string($verifiedAt) && $verifiedAt !== '', 'L’adresse n’a pas été vérifiée.');
+    scenarioAssert(is_string($usedAt) && $usedAt !== '', 'Le jeton n’a pas été consommé.');
 });
 
 scenarioStep('Refus serveur du formulaire cliente invalide', static function () use ($csrfToken, $pdo): void {
@@ -172,6 +204,7 @@ scenarioStep('Création d’une commande avec deux lignes', static function () u
     $_SESSION['user_id'] = 2;
     $_POST = [
         'csrf_token' => $csrfToken,
+        'submission_token' => bin2hex(random_bytes(32)),
         'customer_id' => (string) $registeredCustomerId,
         'product_id' => ['1', '2', ''],
         'quantity' => ['1', '1', ''],
@@ -237,7 +270,18 @@ scenarioStep('Refus d’une action réservée à l’admin', static function () 
     throw new RuntimeException('Une cliente a pu appeler la suppression réservée à l’admin.');
 });
 
-scenarioStep('Confirmation et suppression définitive sans dépendance', static function () use (
+scenarioStep('Accès admin requis pour la corbeille', static function (): void {
+    $_SESSION['role'] = 'cliente';
+    try {
+        TrashController::index();
+    } catch (ScenarioHalt $halt) {
+        scenarioAssert($halt->status === 403, 'La corbeille n’a pas refusé l’accès au rôle cliente.');
+        return;
+    }
+    throw new RuntimeException('Une cliente a pu consulter la corbeille.');
+});
+
+scenarioStep('Mise à la corbeille, restauration et suppression définitive', static function () use (
     $csrfToken,
     $pdo,
     $root
@@ -260,7 +304,19 @@ scenarioStep('Confirmation et suppression définitive sans dépendance', static 
     $_POST = ['csrf_token' => $csrfToken];
     CustomerController::delete((string) $customerId);
     scenarioAssert($repository->find($customerId) === null, 'La cliente sans dépendance n’a pas été supprimée.');
-    scenarioAssert(Flight::$redirectUrl === '/customers', 'La suppression réussie ne redirige pas vers la liste.');
+    scenarioAssert(Flight::$redirectUrl === '/admin/trash', 'La cliente n’a pas été envoyée vers la corbeille.');
+    scenarioAssert(
+        $pdo->query('SELECT deleted_at FROM customers WHERE id = ' . $customerId)->fetchColumn() !== false,
+        'La cliente n’a pas été conservée avec deleted_at.'
+    );
+    TrashController::restore('customer', (string) $customerId);
+    scenarioAssert($repository->find($customerId) !== null, 'La cliente n’a pas été restaurée.');
+    CustomerController::delete((string) $customerId);
+    TrashController::permanentlyDelete('customer', (string) $customerId);
+    scenarioAssert(
+        $pdo->query('SELECT 1 FROM customers WHERE id = ' . $customerId)->fetchColumn() === false,
+        'La suppression définitive n’a pas effacé la cliente sans dépendance.'
+    );
 });
 
 scenarioStep('Tableau de bord avec indicateurs et graphique', static function () use ($orderId): void {

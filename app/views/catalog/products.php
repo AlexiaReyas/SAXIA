@@ -73,9 +73,9 @@
                     <td>
                         <a href="/products/<?= (int) $product['id'] ?>/edit">Modifier</a>
                         <?php if (($_SESSION['role'] ?? '') === 'admin'): ?>
-                            <form method="post" action="/products/<?= (int) $product['id'] ?>/delete" onsubmit="return confirm('Supprimer définitivement ce sac ? La suppression sera refusée s’il figure dans une commande.');">
+                            <form method="post" action="/products/<?= (int) $product['id'] ?>/delete" onsubmit="return confirm('Déplacer ce sac dans la corbeille ?');">
                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
-                                <button type="submit">Supprimer définitivement</button>
+                                <button type="submit">Mettre à la corbeille</button>
                             </form>
                         <?php endif; ?>
                     </td>

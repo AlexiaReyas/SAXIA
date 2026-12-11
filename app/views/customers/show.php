@@ -59,9 +59,9 @@
     </p>
     <?php if (($_SESSION['role'] ?? '') === 'admin'): ?>
         <form method="post" action="/customers/<?= (int) $customer['id'] ?>/delete"
-              onsubmit="return confirm('Supprimer définitivement cette cliente ? La suppression sera refusée si elle a des commandes ou un compte associé.');">
+              onsubmit="return confirm('Déplacer cette cliente dans la corbeille ?');">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
-            <button type="submit">Supprimer définitivement</button>
+            <button type="submit">Mettre à la corbeille</button>
         </form>
     <?php endif; ?>
 <?php require APP_VIEW_PATH . '/partials/footer.php'; ?>

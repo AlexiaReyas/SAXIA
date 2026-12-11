@@ -81,7 +81,8 @@ final class OrderRepository
         ?int $customerId = null,
         ?string $dateFrom = null,
         ?string $dateTo = null,
-        ?int $categoryId = null
+        ?int $categoryId = null,
+        bool $lateOnly = false
     ): int
     {
         [$where, $parameters] = $this->orderFilters(
@@ -90,7 +91,8 @@ final class OrderRepository
             $customerId,
             $dateFrom,
             $dateTo,
-            $categoryId
+            $categoryId,
+            $lateOnly
         );
         $statement = $this->pdo->prepare(
             'SELECT COUNT(*) FROM orders o JOIN customers c ON c.id = o.customer_id
@@ -153,7 +155,8 @@ final class OrderRepository
         ?string $dateTo = null,
         ?int $categoryId = null,
         string $sort = 'date',
-        string $direction = 'desc'
+        string $direction = 'desc',
+        bool $lateOnly = false
     ): array {
         [$where, $parameters] = $this->orderFilters(
             $search,
@@ -161,7 +164,8 @@ final class OrderRepository
             $customerId,
             $dateFrom,
             $dateTo,
-            $categoryId
+            $categoryId,
+            $lateOnly
         );
         $allowedSorts = [
             'number' => 'o.id',
@@ -195,7 +199,8 @@ final class OrderRepository
         ?int $customerId,
         ?string $dateFrom,
         ?string $dateTo,
-        ?int $categoryId
+        ?int $categoryId,
+        bool $lateOnly = false
     ): array {
         $where = ['o.deleted_at IS NULL'];
         $parameters = [];
@@ -228,6 +233,10 @@ final class OrderRepository
             )';
             $parameters['category_id'] = $categoryId;
         }
+        if ($lateOnly) {
+            $where[] = "o.status IN ('en_attente', 'confirme', 'prepare')
+                AND o.created_at <= datetime('now', '-7 days')";
+        }
 
         return [implode(' AND ', $where), $parameters];
     }
@@ -255,10 +264,29 @@ final class OrderRepository
         return $statement->fetchAll();
     }
 
-    public function create(int $customerId, int $createdBy, array $items): int
+    public function create(int $customerId, int $createdBy, array $items, ?string $submissionToken = null): int
     {
+        if ($submissionToken !== null && !preg_match('/\A[a-f0-9]{64}\z/', $submissionToken)) {
+            throw new InvalidArgumentException('Jeton de soumission invalide.');
+        }
         $this->pdo->beginTransaction();
         try {
+            if ($submissionToken !== null) {
+                $tokenHash = hash('sha256', $submissionToken);
+                $existing = $this->pdo->prepare(
+                    'SELECT actor_user_id, order_id FROM order_submission_keys WHERE token_hash = :token_hash'
+                );
+                $existing->execute(['token_hash' => $tokenHash]);
+                $previous = $existing->fetch();
+                if ($previous !== false) {
+                    if ((int) $previous['actor_user_id'] !== $createdBy) {
+                        throw new DomainException('Ce formulaire a déjà été utilisé par un autre compte.');
+                    }
+                    $this->pdo->commit();
+                    return (int) $previous['order_id'];
+                }
+            }
+
             $customer = $this->pdo->prepare(
                 'SELECT id FROM customers WHERE id = :id AND is_active = 1 AND deleted_at IS NULL'
             );
@@ -272,6 +300,15 @@ final class OrderRepository
             );
             $insertOrder->execute(['customer_id' => $customerId, 'created_by' => $createdBy]);
             $orderId = (int) $this->pdo->lastInsertId();
+            $initialStatus = $this->pdo->prepare(
+                'INSERT INTO order_status_history (order_id, status, changed_by)
+                 VALUES (:order_id, :status, :changed_by)'
+            );
+            $initialStatus->execute([
+                'order_id' => $orderId,
+                'status' => 'en_attente',
+                'changed_by' => $createdBy,
+            ]);
             $total = 0;
 
             $findProduct = $this->pdo->prepare(
@@ -308,6 +345,17 @@ final class OrderRepository
 
             $updateTotal = $this->pdo->prepare('UPDATE orders SET total_ariary = :total WHERE id = :id');
             $updateTotal->execute(['total' => $total, 'id' => $orderId]);
+            if ($submissionToken !== null) {
+                $saveToken = $this->pdo->prepare(
+                    'INSERT INTO order_submission_keys (token_hash, actor_user_id, order_id)
+                     VALUES (:token_hash, :actor_user_id, :order_id)'
+                );
+                $saveToken->execute([
+                    'token_hash' => hash('sha256', $submissionToken),
+                    'actor_user_id' => $createdBy,
+                    'order_id' => $orderId,
+                ]);
+            }
             AuditLogger::record('order.created', 'order', $orderId, ['line_count' => count($items)]);
             $this->pdo->commit();
             return $orderId;
@@ -319,7 +367,7 @@ final class OrderRepository
         }
     }
 
-    public function updateStatus(int $id, string $status, string $paymentStatus): bool
+    public function updateStatus(int $id, string $status, string $paymentStatus, ?int $changedBy = null): bool
     {
         $this->pdo->beginTransaction();
         try {
@@ -356,6 +404,17 @@ final class OrderRepository
                     updated_at = CURRENT_TIMESTAMP WHERE id = :id'
             );
             $update->execute(['id' => $id, 'status' => $status, 'payment_status' => $paymentStatus]);
+            if ($oldStatus !== $status) {
+                $history = $this->pdo->prepare(
+                    'INSERT INTO order_status_history (order_id, status, changed_by)
+                     VALUES (:order_id, :status, :changed_by)'
+                );
+                $history->execute([
+                    'order_id' => $id,
+                    'status' => $status,
+                    'changed_by' => $changedBy,
+                ]);
+            }
             AuditLogger::record('order.status_updated', 'order', $id, [
                 'from' => $oldStatus,
                 'to' => $status,
@@ -366,6 +425,19 @@ final class OrderRepository
         } catch (Throwable $exception) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
+            }
+
+            public function statusHistory(int $orderId): array
+            {
+                $statement = $this->pdo->prepare(
+                    'SELECT h.status, h.changed_at, u.role AS changed_by_role
+                     FROM order_status_history h
+                     LEFT JOIN users u ON u.id = h.changed_by
+                     WHERE h.order_id = :order_id
+                     ORDER BY h.changed_at ASC, h.id ASC'
+                );
+                $statement->execute(['order_id' => $orderId]);
+                return $statement->fetchAll();
             }
             throw $exception;
         }

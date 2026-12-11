@@ -34,6 +34,23 @@
     </table>
     </div>
     <p>Statut : <?= htmlspecialchars(ucfirst(str_replace('_', ' ', $order['status']))) ?></p>
+    <section aria-labelledby="order-status-history-title">
+        <h2 id="order-status-history-title">Historique des statuts</h2>
+        <?php if (!$statusHistory): ?>
+            <p>Aucun changement de statut enregistré.</p>
+        <?php else: ?>
+            <ol>
+                <?php foreach ($statusHistory as $history): ?>
+                    <li><?= htmlspecialchars(ucfirst(str_replace('_', ' ', $history['status'])), ENT_QUOTES, 'UTF-8') ?>
+                        — <?= htmlspecialchars($history['changed_at'], ENT_QUOTES, 'UTF-8') ?>
+                        <?php if (!empty($history['changed_by_role'])): ?>
+                            (par <?= htmlspecialchars(ucfirst($history['changed_by_role']), ENT_QUOTES, 'UTF-8') ?>)
+                        <?php endif; ?>
+                    </li>
+                <?php endforeach; ?>
+            </ol>
+        <?php endif; ?>
+    </section>
     <p>Paiement : <?= htmlspecialchars(ucfirst(str_replace('_', ' ', $order['payment_status']))) ?></p>
     <?php if ($order['payment_status'] !== 'paye'): ?>
         <p class="form-hint">Le paiement Mobile Money est simulé et confirmé manuellement hors de l’application. La préparation et la livraison restent bloquées avant sa confirmation.</p>

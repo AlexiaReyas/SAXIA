@@ -10,6 +10,7 @@ require_once __DIR__ . '/controllers/DashboardController.php';
 require_once __DIR__ . '/controllers/ProfileController.php';
 require_once __DIR__ . '/controllers/PasswordResetController.php';
 require_once __DIR__ . '/controllers/AuditController.php';
+require_once __DIR__ . '/controllers/TrashController.php';
 
 function csrf_token(): string
 {
@@ -84,6 +85,9 @@ Flight::route('GET /', function () {
 
 Flight::route('GET /register', [AuthController::class, 'registerForm']);
 Flight::route('POST /register', [AuthController::class, 'register']);
+Flight::route('GET /verify-email', [AuthController::class, 'verifyEmailForm']);
+Flight::route('POST /verify-email', [AuthController::class, 'verifyEmail']);
+Flight::route('POST /verify-email/resend', [AuthController::class, 'resendVerification']);
 Flight::route('GET /login', [AuthController::class, 'loginForm']);
 Flight::route('POST /login', [AuthController::class, 'login']);
 Flight::route('POST /logout', [AuthController::class, 'logout']);
@@ -134,7 +138,11 @@ Flight::route('GET /dashboard', [DashboardController::class, 'index']);
 Flight::route('GET /profile', [ProfileController::class, 'show']);
 Flight::route('POST /profile', [ProfileController::class, 'update']);
 Flight::route('POST /profile/password', [ProfileController::class, 'changePassword']);
+Flight::route('POST /profile/preferences', [ProfileController::class, 'updatePreferences']);
 Flight::route('GET /admin/audit', [AuditController::class, 'index']);
+Flight::route('GET /admin/trash', [TrashController::class, 'index']);
+Flight::route('POST /admin/trash/@type/@id/restore', [TrashController::class, 'restore']);
+Flight::route('POST /admin/trash/@type/@id/purge', [TrashController::class, 'permanentlyDelete']);
 
 Flight::route('GET /admin', function () {
     require_role(['admin']);
